@@ -44,12 +44,14 @@ public static class DemoSeedEndpoints
             return forbidden;
         }
 
-        if (!TenantScopeReader.TryGetFromHeaders(httpContext, out var scope, out var validationError))
+        // Scope comes from the signed-in member, as for every other seed route, so this works in a
+        // multi-tenant deployment where Entra sign-in refuses the X-Tenant-Id header.
+        if (!InsuranceIntelligence.Api.Workflow.WorkflowEndpoints.TryResolveScope(httpContext, out var scope, out var memberUserId, out var validationError))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["tenantScope"] = [validationError] });
         }
 
-        var userId = DemoAuthorization.GetUserId(httpContext);
+        var userId = string.IsNullOrWhiteSpace(memberUserId) ? DemoAuthorization.GetUserId(httpContext) : memberUserId;
 
         var purged = await purgeService.PurgeCasesAsync(LegacyCaseIdsToPurge, scope, cancellationToken);
         // The caller asked for this demo dataset, so assign its work to them, otherwise their own

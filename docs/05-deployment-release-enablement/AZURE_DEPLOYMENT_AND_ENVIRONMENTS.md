@@ -62,6 +62,25 @@ Not carried over: the Functions app, the AfriSLM translation container, and any 
 database or storage. The Android app's `START_URL` in `android/app/build.gradle` still points at the
 old portal host.
 
+**Search index note.** IIP does not create its AI Search index. On a new search service, create
+`insuranceintelligence-knowledge` before anything is indexed, or every knowledge document stays
+unindexed with no error shown. The fields are the ones `AzureAiSearchKnowledgeIndexProvider.IndexAsync`
+writes (`src/InsuranceIntelligence.Api/Azure/AzureAiSearchProviders.cs`), all `Edm.String` except
+`pageNumber` (`Edm.Int32`): key `id`; filterable `tenantId`, `workspaceId`, `knowledgeDocId`,
+`productLine`, `documentType`, `version`, `effectiveDate`, `expiryDate`, `approvalStatus`,
+`indexedStatus`, `chunkId`; searchable `documentName`, `chunkText`, `sectionTitle`; plus `sourceUri`.
+Retrieval is keyword search, so no vector or semantic configuration is needed while
+`AzureAiSearch__VectorSearchEnabled` is false. Created this way on 2026-12-02.
+
+**Demo data (2026-12-02).** The Nile Insurance organisation (`org-657a011eb610`) holds the
+standard demo dataset: 50 claims, customers and policies, 144 documents, 12 approvals, the
+microinsurance catalogue (31 documents indexed), 39 bank customers, 5 conversations and 3
+policyholders without claims. It was loaded by running the API locally in `Development` auth mode
+against the live database with the `X-Tenant-Id` headers, because a multi-tenant deployment
+refuses those headers. `POST /api/v1/admin/demo-seed` now takes the organisation from the signed-in
+member, like the other seed routes, so the next load can go through the deployed API once that
+build is deployed.
+
 **Fresh-database note.** Migration `20260807082756_AddCommandCenterConversations` originally
 re-created 31 tables that earlier migrations already make, so a new database could not be migrated.
 It now only creates `CommandCenterConversations` (databases that applied the original form are
