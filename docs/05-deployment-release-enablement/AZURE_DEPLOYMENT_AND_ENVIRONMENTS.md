@@ -28,7 +28,7 @@ and is kept as history and for its procedures.
 | Resource | Name | Notes |
 |---|---|---|
 | API App Service | `app-iip-api-otc` | Self-contained `linux-x64` publish on the `DOTNETCORE\|10.0` stack (App Service no longer offers .NET 8 on Linux). Startup command `chmod +x ./InsuranceIntelligence.Api && ./InsuranceIntelligence.Api`, port 8080 |
-| Portal App Service | `app-iip-portal-otc` | Next.js standalone, `NODE\|22-lts`, `node server.js` |
+| Portal App Service | `app-iip-portal-otc` | Next.js standalone, `NODE\|22-lts`, `node server.js`. Custom domain `app.insuranceintelligenceplatform.com` (see below) |
 | App Service Plan | `asp-iip-dev` | B2 |
 | Azure SQL | `sql-iip-otc` / db `insuranceintelligence` | Standard S1, Entra-only auth. The Entra admin is a group holding the owner account and the API's managed identity |
 | Storage | `stiipotc` | Blobs, plus the Data Protection key ring at `dataprotection/keys.xml` |
@@ -37,6 +37,17 @@ and is kept as history and for its procedures.
 | AI Search | `srch-iip-otc` | **Free** tier, index `insuranceintelligence-knowledge`, vectors off |
 | Service Bus | `sb-iip-otc` | Basic |
 | Monitoring | `log-iip-otc`, `appi-iip-otc` | |
+
+Custom domain (2026-12-02): `app.insuranceintelligenceplatform.com` serves the portal. DNS is at
+Namecheap (`registrar-servers.com`): a CNAME `app` to `app-iip-portal-otc.azurewebsites.net` and a
+TXT `asuid.app` holding the app's `customDomainVerificationId`. The certificate is a free App
+Service managed certificate (renews itself; first expiry 2027-06-02), bound SNI through the ARM
+`hostNameBindings` API because `az webapp config ssl bind` failed with a CLI error, and the portal
+is HTTPS-only. The portal needs no rebuild for a new domain: it builds its sign-in return address
+from the address it is opened on (`web/portal/lib/entraAuth.ts`). What a new domain does need: the
+`https://<domain>/app` redirect URI on the portal app registration, the origin added to the API's
+comma-separated `Portal__CorsOrigin`, and `CLIENT_PORTAL_BASE_URL` (now the custom domain) for the
+links the API writes. The Android app still opens the azurewebsites host.
 
 Sign-in: two single-tenant app registrations in the otictech tenant, an API registration
 (`8aa9b307-668c-4497-87db-2891e377eae1`, scope `access_as_user`, app role `IIP.Access`) and a portal
