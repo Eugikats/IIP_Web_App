@@ -81,9 +81,18 @@ public sealed class LocalAuthOptions
         RequireSignedTokens = true,
     };
 
-    /// <summary>Which scheme should read a bearer token: ours for a token we issued, Microsoft Entra's for any other.</summary>
-    public static string SelectScheme(HttpContext context, bool entraConfigured)
+    /// <summary>
+    /// Which scheme should read a request. This is the single selector behind the one "IipAuth" policy scheme: an API key when
+    /// the deployment accepts them and the request carries one, ours for a token we issued, External ID's for a token from that
+    /// directory when it is accepted alongside Entra, and Microsoft Entra's for any other bearer token.
+    /// </summary>
+    public static string SelectScheme(HttpContext context, bool entraConfigured, bool apiKeysAccepted = false, bool externalIdAccepted = false)
     {
+        if (apiKeysAccepted && context.Request.Headers.ContainsKey(ApiKeyAuthenticationHandler.HeaderName))
+        {
+            return ApiKeyAuthenticationHandler.Scheme;
+        }
+
         var header = context.Request.Headers.Authorization.ToString();
         if (header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
         {
@@ -93,6 +102,11 @@ public sealed class LocalAuthOptions
             {
                 return SchemeName;
             }
+        }
+
+        if (externalIdAccepted && TokenIssuer.IsExternalId(context))
+        {
+            return TokenIssuer.ExternalIdScheme;
         }
 
         return entraConfigured ? JwtBearerDefaults.AuthenticationScheme : SchemeName;

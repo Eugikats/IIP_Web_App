@@ -139,24 +139,14 @@ if (!string.IsNullOrWhiteSpace(infrastructureOptions.DataProtectionBlobUri) && !
         .ProtectKeysWithAzureKeyVault(new Uri(infrastructureOptions.DataProtectionKeyUri), keyRingCredential);
 }
 
-if (infrastructureOptions.MultiTenant && !infrastructureOptions.AuthMode.Equals("Development", StringComparison.OrdinalIgnoreCase))
+// People sign in with a token; a company's own systems present an API key. One door, two ways in. The API key
+// handler is registered here; the single "IipAuth" policy scheme below routes to it (registering a second policy
+// scheme of the same name stopped a multi-tenant deployment from starting).
+var apiKeysAccepted = infrastructureOptions.MultiTenant && !infrastructureOptions.AuthMode.Equals("Development", StringComparison.OrdinalIgnoreCase);
+if (apiKeysAccepted)
 {
-    // People sign in with a token; a company's own systems present an API key. One door, two ways in.
     builder.Services
-        .AddAuthentication(options =>
-        {
-            options.DefaultScheme = "IipAuth";
-            options.DefaultChallengeScheme = "IipAuth";
-        })
-        .AddPolicyScheme("IipAuth", "Bearer token or API key", options =>
-        {
-            options.ForwardDefaultSelector = context =>
-                context.Request.Headers.ContainsKey(InsuranceIntelligence.Api.Auth.ApiKeyAuthenticationHandler.HeaderName)
-                    ? InsuranceIntelligence.Api.Auth.ApiKeyAuthenticationHandler.Scheme
-                    : infrastructureOptions.AcceptsExternalIdAlongsideEntra && InsuranceIntelligence.Api.Auth.TokenIssuer.IsExternalId(context)
-                        ? InsuranceIntelligence.Api.Auth.TokenIssuer.ExternalIdScheme
-                        : JwtBearerDefaults.AuthenticationScheme;
-        })
+        .AddAuthentication()
         .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, InsuranceIntelligence.Api.Auth.ApiKeyAuthenticationHandler>(
             InsuranceIntelligence.Api.Auth.ApiKeyAuthenticationHandler.Scheme, _ => { });
 }
@@ -212,7 +202,8 @@ builder.Services
         authentication.DefaultChallengeScheme = InsuranceIntelligence.Api.Auth.LocalAuthOptions.PolicySchemeName;
     })
     .AddPolicyScheme(InsuranceIntelligence.Api.Auth.LocalAuthOptions.PolicySchemeName, "Platform or Microsoft Entra sign-in", scheme =>
-        scheme.ForwardDefaultSelector = context => InsuranceIntelligence.Api.Auth.LocalAuthOptions.SelectScheme(context, entraConfigured))
+        scheme.ForwardDefaultSelector = context => InsuranceIntelligence.Api.Auth.LocalAuthOptions.SelectScheme(
+            context, entraConfigured, apiKeysAccepted, infrastructureOptions.AcceptsExternalIdAlongsideEntra))
     .AddJwtBearer(InsuranceIntelligence.Api.Auth.LocalAuthOptions.SchemeName, jwt =>
     {
         jwt.MapInboundClaims = false;

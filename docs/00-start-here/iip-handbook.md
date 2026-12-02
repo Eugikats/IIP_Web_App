@@ -352,7 +352,9 @@ Merge governance: native branch protection is unavailable on the old private rep
 
 ### 13.1 What exists
 
-Only one subscription holds IIP resources: "Microsoft Azure Sponsorship", `5f5765ae-985f-42e4-a443-8e2447be33ca` (Entra tenant Otic Group, `dcb0b132-fb9e-475c-a68e-b0671222e8d8`). Two other subscriptions in the tenant host unrelated projects; do not deploy IIP into them without a deliberate decision. Resource group `rg-iip-dev` (West US 2; Azure OpenAI in East US) is the only live environment and runs the `Demo` profile.
+**Since 2026-12-02 the live environment is the `otc` dev rebuild in the otictech tenant** (`b7a2d99d-7d59-454b-8bab-3c05160d0077`, subscription `ba574065-9e2e-44ac-8a8d-5ebd0165fef3`, resource group `rg-iip-dev`, West US 3): API `app-iip-api-otc`, portal `app-iip-portal-otc`, SQL `sql-iip-otc`, Demo profile, multi-tenant SaaS mode with Microsoft sign-in and an empty database. The full resource list, sign-in registrations and what was not carried over are in [`AZURE_DEPLOYMENT_AND_ENVIRONMENTS.md`](../05-deployment-release-enablement/AZURE_DEPLOYMENT_AND_ENVIRONMENTS.md). The Otic Group subscription described below was disabled on 2026-11-27; the rest of this section is the old environment, kept for its procedures.
+
+Before 2026-11-27, only one subscription held IIP resources: "Microsoft Azure Sponsorship", `5f5765ae-985f-42e4-a443-8e2447be33ca` (Entra tenant Otic Group, `dcb0b132-fb9e-475c-a68e-b0671222e8d8`). Two other subscriptions in the tenant host unrelated projects; do not deploy IIP into them without a deliberate decision. Resource group `rg-iip-dev` (West US 2; Azure OpenAI in East US) is the only live environment and runs the `Demo` profile.
 
 | Resource | Name |
 |---|---|

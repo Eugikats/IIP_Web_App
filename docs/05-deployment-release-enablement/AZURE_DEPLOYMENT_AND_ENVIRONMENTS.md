@@ -11,7 +11,59 @@ per-insurer shape should be."
 (SQL password, API key, client secret, publish-profile XML) to this file or any committed file — see
 "Secrets" at the end.
 
-## Tenant and subscriptions
+## Current environment: `otc` dev in the otictech tenant (rebuilt 2026-12-02)
+
+The Otic Group subscription below (`5f5765ae-...`) was disabled on 2026-11-27 and is read-only, so
+the old `dev` environment described further down no longer serves anything and its storage, SQL
+data and app settings could not be retrieved. IIP was rebuilt from source, with an empty database,
+in a new tenant. Everything from "Tenant and subscriptions" onward describes the old environment
+and is kept as history and for its procedures.
+
+- **Entra tenant**: `b7a2d99d-7d59-454b-8bab-3c05160d0077` (`otictechoutlook.onmicrosoft.com`)
+- **Subscription**: "Azure subscription 1", `ba574065-9e2e-44ac-8a8d-5ebd0165fef3`. It runs on a
+  200 USD startup credit that ends 2027-02-20; the spending limit is off, so charges after that go
+  to the card on file. It also hosts CIP, MIP, MEMD and OticLearn: do not touch their resources.
+- **Resource group**: `rg-iip-dev`, region **West US 3** (AI Services in **Sweden Central**).
+
+| Resource | Name | Notes |
+|---|---|---|
+| API App Service | `app-iip-api-otc` | Self-contained `linux-x64` publish on the `DOTNETCORE\|10.0` stack (App Service no longer offers .NET 8 on Linux). Startup command `chmod +x ./InsuranceIntelligence.Api && ./InsuranceIntelligence.Api`, port 8080 |
+| Portal App Service | `app-iip-portal-otc` | Next.js standalone, `NODE\|22-lts`, `node server.js` |
+| App Service Plan | `asp-iip-dev` | B2 |
+| Azure SQL | `sql-iip-otc` / db `insuranceintelligence` | Standard S1, Entra-only auth. The Entra admin is a group holding the owner account and the API's managed identity |
+| Storage | `stiipotc` | Blobs, plus the Data Protection key ring at `dataprotection/keys.xml` |
+| Key Vault | `kv-iip-otc` (RBAC) | `iip-local-auth-signing-key` secret, `iip-dataprotection` key |
+| AI Services | `ais-iip-otc` (S0, swedencentral) | `gpt-5.4-mini` on **DataZoneStandard** (pay per token; GlobalStandard quota is 0 there), `text-embedding-3-small`, Document Intelligence, Voice Live. Never create a Provisioned deployment |
+| AI Search | `srch-iip-otc` | **Free** tier, index `insuranceintelligence-knowledge`, vectors off |
+| Service Bus | `sb-iip-otc` | Basic |
+| Monitoring | `log-iip-otc`, `appi-iip-otc` | |
+
+Sign-in: two single-tenant app registrations in the otictech tenant, an API registration
+(`8aa9b307-668c-4497-87db-2891e377eae1`, scope `access_as_user`, app role `IIP.Access`) and a portal
+SPA registration (`6b37c7ee-3fb9-47bb-b2c9-5e16302005c0`, redirect
+`https://app-iip-portal-otc.azurewebsites.net/app`). The API runs `RUNTIME_PROFILE=Demo`,
+`AUTH_MODE=Entra`, `MULTI_TENANT=true` and `SELF_SERVE_SIGNUP=true` with no demo seed: a person signs
+in with Microsoft and creates an organisation, and the membership store then decides what they may
+do. Email, SMS, WhatsApp, Teams notifications, translation and the provisioner are `Disabled`; there
+is no Function App and no translation container yet.
+
+Not carried over: the Functions app, the AfriSLM translation container, and any data from the old
+database or storage. The Android app's `START_URL` in `android/app/build.gradle` still points at the
+old portal host.
+
+**Fresh-database note.** Migration `20260807082756_AddCommandCenterConversations` originally
+re-created 31 tables that earlier migrations already make, so a new database could not be migrated.
+It now only creates `CommandCenterConversations` (databases that applied the original form are
+unaffected). Apply migrations from a workstation with
+`dotnet ef database update --project src/InsuranceIntelligence.Infrastructure --startup-project src/InsuranceIntelligence.Api --connection "<Server=...;Authentication=Active Directory Default;...>"`
+after adding a temporary SQL firewall rule for your IP, and remove the rule afterwards.
+
+Deploy steps are the same as under "How to deploy" below with these names, `--subscription
+ba574065-9e2e-44ac-8a8d-5ebd0165fef3`, and a `linux-x64 --self-contained true` publish for the API.
+Check the zip deployment with `az webapp log deployment list`: `az webapp deploy` can print a
+failure while the deployment itself succeeded (status 4).
+
+## Tenant and subscriptions (old environment, disabled 2026-11-27)
 
 - **Entra tenant**: Otic Group — `dcb0b132-fb9e-475c-a68e-b0671222e8d8` (default domain
   `oticgroupug.onmicrosoft.com`)
