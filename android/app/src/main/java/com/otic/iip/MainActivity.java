@@ -13,6 +13,8 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -398,6 +400,12 @@ public class MainActivity extends Activity {
                 callService(VoiceCallService.ACTION_START, null);
                 handler.removeCallbacks(lockCheck);
                 handler.post(lockCheck);
+                // The WebView switches the phone to call audio as its microphone and player start, which can
+                // land a moment after this; routing again shortly afterwards keeps the loudspeaker.
+                handler.removeCallbacks(speakerRoute);
+                routeCallAudio(true);
+                handler.postDelayed(speakerRoute, 1000);
+                handler.postDelayed(speakerRoute, 3000);
             });
         }
 
@@ -409,6 +417,8 @@ public class MainActivity extends Activity {
             callOpen = false;
             runOnUiThread(() -> {
                 handler.removeCallbacks(lockCheck);
+                handler.removeCallbacks(speakerRoute);
+                routeCallAudio(false);
                 callService(VoiceCallService.ACTION_STOP, null);
             });
         }
@@ -657,11 +667,69 @@ public class MainActivity extends Activity {
         } catch (IllegalArgumentException ignored) {
             // Already unregistered.
         }
+        handler.removeCallbacks(speakerRoute);
         if (callOpen) {
             // The page that held the call is going away, so the call cannot continue: stop the notification too.
             callOpen = false;
+            routeCallAudio(false);
             callService(VoiceCallService.ACTION_STOP, null);
         }
         super.onDestroy();
+    }
+
+    private final Runnable speakerRoute = () -> {
+        if (callOpen) {
+            routeCallAudio(true);
+        }
+    };
+
+    /**
+     * A live conversation is held with the phone in the hand or on the table, not at the ear, so its voice plays
+     * from the loudspeaker. Call audio on Android goes to the earpiece unless told otherwise. Headphones, a
+     * Bluetooth headset or a car keep the call: the loudspeaker is chosen only when none is connected.
+     */
+    private void routeCallAudio(boolean speaker) {
+        AudioManager audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        if (audio == null) {
+            return;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (!speaker) {
+                    audio.clearCommunicationDevice();
+                    return;
+                }
+                if (hasPersonalAudio(audio)) {
+                    return;
+                }
+                for (AudioDeviceInfo device : audio.getAvailableCommunicationDevices()) {
+                    if (device.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
+                        audio.setCommunicationDevice(device);
+                        return;
+                    }
+                }
+            } else {
+                audio.setSpeakerphoneOn(speaker && !hasPersonalAudio(audio));
+            }
+        } catch (RuntimeException ignored) {
+            // A phone that refuses the change keeps its own routing; the call itself still works.
+        }
+    }
+
+    private static boolean hasPersonalAudio(AudioManager audio) {
+        for (AudioDeviceInfo device : audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            switch (device.getType()) {
+                case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+                case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+                case AudioDeviceInfo.TYPE_USB_HEADSET:
+                case AudioDeviceInfo.TYPE_BLUETOOTH_SCO:
+                case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+                case AudioDeviceInfo.TYPE_BLE_HEADSET:
+                    return true;
+                default:
+                    break;
+            }
+        }
+        return false;
     }
 }
