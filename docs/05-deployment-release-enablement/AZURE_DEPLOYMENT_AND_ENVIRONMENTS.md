@@ -62,6 +62,13 @@ Not carried over: the Functions app, the AfriSLM translation container, and any 
 database or storage. The Android app's `START_URL` in `android/app/build.gradle` still points at the
 old portal host.
 
+**WhatsApp Autopilot (2026-12-05).** `WhatsApp__AssistantAutoReplyEnabled=true` is set on the
+API at the owner's request, so a workspace may choose Autopilot on its WhatsApp settings screen
+(with an audited reason). Without it every AI-composed WhatsApp answer is held for staff review
+and the customer only receives the "we are checking it" holding reply, whatever the workspace
+chooses. Autopilot still covers only grounded general answers that pass the server gate; claim
+decisions and customer-specific statements stay with staff.
+
 **Search index note.** IIP does not create its AI Search index. On a new search service, create
 `insuranceintelligence-knowledge` before anything is indexed, or every knowledge document stays
 unindexed with no error shown. The fields are the ones `AzureAiSearchKnowledgeIndexProvider.IndexAsync`
