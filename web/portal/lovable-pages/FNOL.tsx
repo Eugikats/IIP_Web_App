@@ -204,6 +204,10 @@ export default function FNOL() {
   const useConfiguredFields = Boolean(fieldForm?.configured && fieldForm.fields.length > 0);
 
   function selectProductLine(next: ProductLine) {
+    // A policy lookup that confirms the line already shown must not reset the claim type: the insurer's
+    // configured type (for example "Accident") was already chosen, and resetting it to the built-in default
+    // sent a type the product does not have while the dropdown still showed the configured one.
+    if (next === productLine) return;
     setProductLine(next);
     setForm((current) => ({
       ...current,

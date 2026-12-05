@@ -61,7 +61,7 @@ public sealed class ClaimsSummaryService(
     ICaseReviewRepository caseReviewRepository) : IClaimsSummaryService
 {
     private const string AgentKey = "claims-summary";
-    private const string PromptVersion = "claims-summary-v2";
+    private const string PromptVersion = "claims-summary-v3";
 
     // Machine-plumbing keys AzureDocumentIntelligenceProvider always includes alongside real
     // extracted content (see AzureDocumentIntelligenceProvider.BuildExtraction) -- useful for
@@ -125,7 +125,7 @@ public sealed class ClaimsSummaryService(
                 .Select(d => $"{d.DocumentType} ({d.OriginalFileName}) has not finished processing yet ({d.ProcessingStatus}).")
                 .ToList();
 
-        var prompt = BuildPrompt(claimCase, fairInputDocuments, policy, retrieval, knowledgeQuery);
+        var prompt = BuildPrompt(claimCase, fairInputDocuments, policy, retrieval, knowledgeQuery, DateOnly.FromDateTime(startedAt.UtcDateTime));
         var chatResult = await chatCompletionProvider.CompleteAsync(
             new ChatCompletionRequest(prompt, scope.TenantId, scope.WorkspaceId, correlationId, AgentKey),
             cancellationToken);
@@ -246,12 +246,16 @@ public sealed class ClaimsSummaryService(
                 .Select(pair => $"- {InsuranceIntelligence.Domain.Products.ClaimFieldValues.LabelFor(pair.Key)}: {pair.Value}"));
     }
 
+    private static string IsoDate(DateOnly? date) =>
+        date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "not recorded";
+
     private static string BuildPrompt(
         ClaimCase claimCase,
         IReadOnlyCollection<CaseDocument> fairInputDocuments,
         Policy? policy,
         RetrievalResult? retrieval,
-        string knowledgeQuery)
+        string knowledgeQuery,
+        DateOnly today)
     {
         var documentLines = fairInputDocuments.Count == 0
             ? "No processed documents available yet."
@@ -259,7 +263,7 @@ public sealed class ClaimsSummaryService(
 
         var policyLine = policy is null
             ? "No matching policy record found in this workspace."
-            : $"Policy {policy.PolicyNumber}, product line {policy.ProductLine}, cover type {policy.CoverType ?? "unspecified"}.";
+            : $"Policy {policy.PolicyNumber}, product line {policy.ProductLine}, cover type {policy.CoverType ?? "unspecified"}, period of cover {IsoDate(policy.EffectiveFrom)} to {IsoDate(policy.EffectiveTo)}.";
 
         var knowledgeLines = retrieval is null || retrieval.Chunks.Count == 0
             ? "No approved knowledge-base guidance retrieved for this claim type."
@@ -275,10 +279,13 @@ public sealed class ClaimsSummaryService(
             "Refer to the claim only by the reference shown after CLAIM below. Never print internal identifiers.",
             "Write plain sentences. Do not use em dashes.",
             string.Empty,
+            // Without today's date the model judged a September incident "in the future" in December; dates are ISO so
+            // 09/14/2026 is never read the wrong way round.
+            $"Today's date: {IsoDate(today)}. All dates below are written year-month-day.",
             $"CLAIM: {ClaimReference.For(claimCase.CaseId)}",
             $"Customer: {claimCase.CustomerName}",
             $"Product line: {claimCase.ProductLine} | Claim type: {claimCase.ClaimType} | Status: {claimCase.Status}",
-            $"Incident date: {claimCase.IncidentDate} | Description: {claimCase.IncidentDescription}",
+            $"Incident date: {IsoDate(claimCase.IncidentDate)} | Description: {claimCase.IncidentDescription}",
             $"Completeness: {claimCase.CompletenessScore}%",
             string.Empty,
             "DETAILS GIVEN FOR THIS CLAIM (answers to the questions the insurer asks):",
@@ -294,9 +301,9 @@ public sealed class ClaimsSummaryService(
             knowledgeLines,
             string.Empty,
             "After the summary, note anything in the material above that a human reviewer should check",
-            "for possible fraud or underwriting concern -- inconsistent facts, mismatched dates, values",
+            "for possible fraud or underwriting concern: inconsistent facts, mismatched dates, an incident outside the period of cover, values",
             "that look unusual for this claim type, coverage questions, and similar. These are",
-            "observations for a human to verify, never a fraud or underwriting determination -- do not",
+            "observations for a human to verify, never a fraud or underwriting determination. Do not",
             "use words like \"confirmed\", \"fraudulent\", or \"denied\". If you have none, add no lines.",
             "For each concern, add ONE line in exactly this format, after the summary, nothing else on the line:",
             "RISK_SIGNAL|Fraud|<one sentence, grounded only in the material above>",

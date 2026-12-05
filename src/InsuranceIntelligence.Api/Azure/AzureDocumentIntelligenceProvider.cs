@@ -31,14 +31,15 @@ public sealed class AzureDocumentIntelligenceProvider(InfrastructureOptions opti
                 content.Position = 0;
             }
 
-            var modelId = string.IsNullOrWhiteSpace(options.DocumentIntelligence.DefaultModelId)
-                ? "prebuilt-document"
-                : options.DocumentIntelligence.DefaultModelId;
-            var operation = await client.AnalyzeDocumentAsync(
-                WaitUntil.Completed,
-                modelId,
-                BinaryData.FromStream(content),
-                cancellationToken: cancellationToken);
+            var modelId = ResolveModelId(options.DocumentIntelligence.DefaultModelId);
+            var analyzeOptions = new AnalyzeDocumentOptions(modelId, BinaryData.FromStream(content));
+            if (modelId == LayoutModelId)
+            {
+                // Layout returns labelled fields ("Abstract no." = "SYN-PA-77120") only when key-value pairs are asked for.
+                analyzeOptions.Features.Add(DocumentAnalysisFeature.KeyValuePairs);
+            }
+
+            var operation = await client.AnalyzeDocumentAsync(WaitUntil.Completed, analyzeOptions, cancellationToken);
             var analyzeResult = operation.Value;
             var modelVersion = analyzeResult.ModelId ?? modelId;
             var (fields, confidences, boundingBoxes) = BuildExtraction(analyzeResult);
@@ -162,6 +163,16 @@ public sealed class AzureDocumentIntelligenceProvider(InfrastructureOptions opti
 
         return warnings;
     }
+
+    public const string LayoutModelId = "prebuilt-layout";
+
+    /// <summary>The general model. Document Intelligence v4 (the API version this SDK calls) removed "prebuilt-document",
+    /// so every upload failed with ModelNotFound and no fields were ever read; "prebuilt-layout" with key-value pairs
+    /// replaces it. A configuration that still names the removed model is read as layout rather than failing.</summary>
+    public static string ResolveModelId(string? configured) =>
+        string.IsNullOrWhiteSpace(configured) || configured.Trim().Equals("prebuilt-document", StringComparison.OrdinalIgnoreCase)
+            ? LayoutModelId
+            : configured.Trim();
 
     private static DocumentProcessingResult SafeMissingConfiguration(DocumentProcessingRequest request, string message)
     {

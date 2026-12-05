@@ -33,6 +33,47 @@ public sealed class Phase7ProviderTests
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    [Theory]
+    [InlineData(null, "prebuilt-layout")]
+    [InlineData("", "prebuilt-layout")]
+    [InlineData("prebuilt-document", "prebuilt-layout")] // removed in Document Intelligence v4: ModelNotFound on every upload
+    [InlineData(" Prebuilt-Document ", "prebuilt-layout")]
+    [InlineData("prebuilt-invoice", "prebuilt-invoice")]
+    [InlineData("nile-motor-claim-form-v2", "nile-motor-claim-form-v2")]
+    public void DocumentIntelligence_UsesAModelTheCurrentApiStillOffers(string? configured, string expected)
+    {
+        Assert.Equal(expected, AzureDocumentIntelligenceProvider.ResolveModelId(configured));
+        Assert.Equal("prebuilt-layout", new InfrastructureOptions().DocumentIntelligence.DefaultModelId);
+    }
+
+    [Fact]
+    public void AnUploadedPolicyWording_IsStoredAsItsOwnWords_OneSectionPerHeading()
+    {
+        static global::Azure.AI.DocumentIntelligence.DocumentParagraph Paragraph(string text, global::Azure.AI.DocumentIntelligence.ParagraphRole? role = null) =>
+            global::Azure.AI.DocumentIntelligence.DocumentIntelligenceModelFactory.DocumentParagraph(role, text);
+        var result = global::Azure.AI.DocumentIntelligence.DocumentIntelligenceModelFactory.AnalyzeResult(
+            modelId: "prebuilt-layout",
+            content: "unused when paragraphs are present",
+            paragraphs:
+            [
+                Paragraph("Nile Insurance (demo)", global::Azure.AI.DocumentIntelligence.ParagraphRole.PageHeader),
+                Paragraph("6. General exclusions", global::Azure.AI.DocumentIntelligence.ParagraphRole.SectionHeading),
+                Paragraph("We will not pay while the vehicle is driven by anyone without a valid driving permit."),
+                Paragraph("7. Claims procedure", global::Azure.AI.DocumentIntelligence.ParagraphRole.SectionHeading),
+                Paragraph("You must tell us about any accident within 30 days."),
+                Paragraph("3", global::Azure.AI.DocumentIntelligence.ParagraphRole.PageNumber),
+            ]);
+
+        var text = AzureBlobKnowledgeStorageProvider.KnowledgeText(result);
+
+        Assert.Equal(
+            "6. General exclusions\n\nWe will not pay while the vehicle is driven by anyone without a valid driving permit.\n\n7. Claims procedure\n\nYou must tell us about any accident within 30 days.",
+            text);
+        var pieces = InsuranceIntelligence.Application.Knowledge.KnowledgeChunker.Chunk(text).ToArray();
+        Assert.True(pieces.Length >= 2, "each numbered section becomes its own piece");
+        Assert.DoesNotContain(pieces, piece => piece.Content.Contains("General exclusions") && piece.Content.Contains("30 days"));
+    }
+
     [Fact]
     public async Task ProviderHealth_ReturnsMockProvidersAsMockWithoutSecrets()
     {

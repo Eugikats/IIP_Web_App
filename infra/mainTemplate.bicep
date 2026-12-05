@@ -566,7 +566,7 @@ var apiAppSettings = [
   }
   {
     name: 'DocumentIntelligence__DefaultModelId'
-    value: 'prebuilt-document'
+    value: 'prebuilt-layout'
   }
   {
     name: 'DocumentIntelligence__UseManagedIdentity'

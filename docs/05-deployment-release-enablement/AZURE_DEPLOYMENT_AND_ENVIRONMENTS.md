@@ -79,14 +79,22 @@ writes (`src/InsuranceIntelligence.Api/Azure/AzureAiSearchProviders.cs`), all `E
 Retrieval is keyword search, so no vector or semantic configuration is needed while
 `AzureAiSearch__VectorSearchEnabled` is false. Created this way on 2026-12-02.
 
+**Document reading (2026-12-05).** Claim documents and PDF or Word knowledge uploads are read by
+Document Intelligence on `ais-iip-otc` with the `prebuilt-layout` model (key-value pairs for claim
+documents, paragraphs for knowledge). `prebuilt-document`, the old default, does not exist in the
+API version the SDK calls and returned `ModelNotFound`, so until this date no claim document was
+ever read and an uploaded PDF wording was indexed as a one-line placeholder. A setting that still
+names `prebuilt-document` is read as `prebuilt-layout`. Knowledge files uploaded before the fix
+must be uploaded again to be read.
+
 **Demo data (2026-12-02).** The Nile Insurance organisation (`org-657a011eb610`) holds the
 standard demo dataset: 50 claims, customers and policies, 144 documents, 12 approvals, the
 microinsurance catalogue (31 documents indexed), 39 bank customers, 5 conversations and 3
 policyholders without claims. It was loaded by running the API locally in `Development` auth mode
 against the live database with the `X-Tenant-Id` headers, because a multi-tenant deployment
 refuses those headers. `POST /api/v1/admin/demo-seed` now takes the organisation from the signed-in
-member, like the other seed routes, so the next load can go through the deployed API once that
-build is deployed.
+member, like the other seed routes, so the next load can go through the deployed API (deployed
+2026-12-05).
 
 **Fresh-database note.** Migration `20260807082756_AddCommandCenterConversations` originally
 re-created 31 tables that earlier migrations already make, so a new database could not be migrated.
@@ -213,7 +221,7 @@ CLI can do), **deploy directly with `az webapp deploy`**, verified live on 2026-
 
 ```bash
 dotnet publish src/InsuranceIntelligence.Api/InsuranceIntelligence.Api.csproj -c Release -o /tmp/api-publish
-# zip it (PowerShell: Compress-Archive; bash has no `zip` in this environment — use PowerShell)
+# zip it with PowerShell 7 (pwsh Compress-Archive), never Windows PowerShell 5.1, which writes backslash paths (see "Zip with PowerShell 7" below)
 az webapp deploy \
   --name app-api-dev-h5girbnzrayqe --resource-group rg-iip-dev \
   --subscription 5f5765ae-985f-42e4-a443-8e2447be33ca \
@@ -324,7 +332,7 @@ cp -r .next/static deploy/.next/static
 # Verify before deploying: deploy/server.js exists, deploy/.next/BUILD_ID exists,
 # deploy/.next/server and deploy/.next/static exist, no symlinks in deploy/ (they don't survive zip).
 
-# zip `deploy/` (PowerShell Compress-Archive), then:
+# zip `deploy/` with PowerShell 7 (pwsh Compress-Archive, not Windows PowerShell 5.1), then:
 az webapp deploy \
   --name app-portal-dev-h5girbnzrayqe --resource-group rg-iip-dev \
   --subscription 5f5765ae-985f-42e4-a443-8e2447be33ca \

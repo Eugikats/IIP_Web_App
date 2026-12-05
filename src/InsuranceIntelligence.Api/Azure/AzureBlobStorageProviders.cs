@@ -1,4 +1,6 @@
 using System.Text;
+using Azure;
+using Azure.AI.DocumentIntelligence;
 using Azure.Storage.Blobs.Models;
 using InsuranceIntelligence.Domain.Common;
 using InsuranceIntelligence.Domain.Documents;
@@ -145,19 +147,61 @@ public sealed class AzureBlobKnowledgeStorageProvider(InfrastructureOptions opti
             request.Scope.TenantId, request.Scope.WorkspaceId, request.KnowledgeDocumentId);
         await blob.UploadAsync(memory, new BlobHttpHeaders { ContentType = contentType }, cancellationToken: cancellationToken);
 
-        return new KnowledgeStorageResult(objectKey, contentType, request.FileSizeBytes, ExtractText(request.OriginalFileName, bytes));
+        return new KnowledgeStorageResult(objectKey, contentType, request.FileSizeBytes, await ExtractTextAsync(request, bytes, cancellationToken));
     }
 
-    private static string ExtractText(string fileName, byte[] bytes)
+    /// <summary>The words a policy wording actually says, so it can answer questions. PDF and Word files are read by
+    /// Document Intelligence; this used to store a one-line placeholder for them instead, so an uploaded wording
+    /// showed as approved and indexed while nothing it said could ever be found. If the file cannot be read the text
+    /// is empty (no chunks are made) rather than a placeholder that would be retrieved as if it were the wording.</summary>
+    private async Task<string> ExtractTextAsync(KnowledgeStorageRequest request, byte[] bytes, CancellationToken cancellationToken)
     {
-        var extension = Path.GetExtension(fileName);
+        var extension = Path.GetExtension(request.OriginalFileName);
         if (string.Equals(extension, ".txt", StringComparison.OrdinalIgnoreCase)
             || string.Equals(extension, ".md", StringComparison.OrdinalIgnoreCase))
         {
             return Encoding.UTF8.GetString(bytes);
         }
 
-        return $"Azure Blob knowledge document reference for {Path.GetFileName(fileName)}. Text extraction should be handled by the configured document processing pipeline before production retrieval.";
+        if (AzureProviderSupport.Missing(options.DocumentIntelligence.Endpoint))
+        {
+            logger.LogWarning("Knowledge document {KnowledgeDocumentId} is a {Extension} file but Document Intelligence is not configured, so its text was not read.",
+                request.KnowledgeDocumentId, extension);
+            return string.Empty;
+        }
+
+        try
+        {
+            var client = !options.DocumentIntelligence.UseManagedIdentity && !string.IsNullOrWhiteSpace(options.DocumentIntelligence.ApiKey)
+                ? new DocumentIntelligenceClient(new Uri(options.DocumentIntelligence.Endpoint!), new AzureKeyCredential(options.DocumentIntelligence.ApiKey))
+                : new DocumentIntelligenceClient(new Uri(options.DocumentIntelligence.Endpoint!), AzureProviderSupport.Credential());
+            var operation = await client.AnalyzeDocumentAsync(
+                WaitUntil.Completed,
+                new AnalyzeDocumentOptions(AzureDocumentIntelligenceProvider.LayoutModelId, BinaryData.FromBytes(bytes)),
+                cancellationToken);
+            return KnowledgeText(operation.Value);
+        }
+        catch (Exception ex) when (ex is RequestFailedException or InvalidOperationException or NotSupportedException)
+        {
+            logger.LogWarning(ex, "Document Intelligence could not read knowledge document {KnowledgeDocumentId}.", request.KnowledgeDocumentId);
+            return string.Empty;
+        }
+    }
+
+    /// <summary>One paragraph per block, separated by blank lines, so the chunker sees each heading on its own line and
+    /// keeps every section in its own piece. Page headers, footers and page numbers are left out.</summary>
+    public static string KnowledgeText(AnalyzeResult result)
+    {
+        if (result.Paragraphs is not { Count: > 0 } paragraphs)
+        {
+            return result.Content ?? string.Empty;
+        }
+
+        return string.Join("\n\n", paragraphs
+            .Where(paragraph => paragraph.Role is null
+                || (paragraph.Role != ParagraphRole.PageHeader && paragraph.Role != ParagraphRole.PageFooter && paragraph.Role != ParagraphRole.PageNumber))
+            .Select(paragraph => paragraph.Content.Trim())
+            .Where(text => text.Length > 0));
     }
 }
 

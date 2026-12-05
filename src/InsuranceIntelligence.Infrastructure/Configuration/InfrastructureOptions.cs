@@ -105,7 +105,7 @@ public sealed record DocumentIntelligenceOptions
 {
     public string? Endpoint { get; init; }
     public string ModelMode { get; init; } = "Prebuilt";
-    public string DefaultModelId { get; init; } = "prebuilt-document";
+    public string DefaultModelId { get; init; } = "prebuilt-layout";
     public bool UseManagedIdentity { get; init; } = true;
     /// <summary>API key for Document Intelligence. Only required when UseManagedIdentity is false.</summary>
     public string? ApiKey { get; init; }

@@ -471,7 +471,7 @@ public static class InfrastructureRegistration
             {
                 Endpoint = configuration["DocumentIntelligence:Endpoint"],
                 ModelMode = configuration["DocumentIntelligence:ModelMode"] ?? "Prebuilt",
-                DefaultModelId = configuration["DocumentIntelligence:DefaultModelId"] ?? "prebuilt-document",
+                DefaultModelId = configuration["DocumentIntelligence:DefaultModelId"] ?? "prebuilt-layout",
                 UseManagedIdentity = !bool.TryParse(configuration["DocumentIntelligence:UseManagedIdentity"], out var documentManagedIdentity) || documentManagedIdentity
             },
             AzureAiSearch = new AzureAiSearchOptions
