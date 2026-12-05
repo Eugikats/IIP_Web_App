@@ -7,6 +7,7 @@ using InsuranceIntelligence.Functions;
 using InsuranceIntelligence.Infrastructure.Configuration;
 using InsuranceIntelligence.LocalTestDoubles;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace InsuranceIntelligence.Api.Tests;
@@ -60,6 +61,32 @@ public sealed class MultiTenantFoundationTests
         Assert.Equal(RateLimitKeys.For(anonymous), RateLimitKeys.For(sameAddressDifferentPort));
         Assert.Equal("ip:198.51.100.9", RateLimitKeys.For(other));
         Assert.Equal("ip:unknown", RateLimitKeys.For(noHeader));
+    }
+
+    [Fact]
+    public void ASignedInMember_IsScopedToTheOrganisationTheirMembershipResolved()
+    {
+        // A multi-tenant Entra token carries no organisation claim; the middleware resolves the active membership instead.
+        var accessor = new InsuranceIntelligence.Application.Core.TenantContextAccessor();
+        var services = new ServiceCollection()
+            .AddSingleton(new InfrastructureOptions { MultiTenant = true, AuthMode = "Entra" })
+            .AddSingleton<InsuranceIntelligence.Application.Core.ITenantContextAccessor>(accessor)
+            .BuildServiceProvider();
+        var identity = new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("oid", "user-1")], "Bearer");
+        var context = new DefaultHttpContext { RequestServices = services, User = new System.Security.Claims.ClaimsPrincipal(identity) };
+        // A header naming another organisation is ignored once a membership has been resolved.
+        context.Request.Headers["X-Tenant-Id"] = "tenant-baraka";
+        context.Request.Headers["X-Workspace-Id"] = "workspace-main";
+
+        Assert.False(TenantScopeReader.TryGetFromHeaders(context, out _, out var refused));
+        Assert.Contains("organisation", refused);
+
+        accessor.SetCurrent(new InsuranceIntelligence.Application.Core.TenantContext("tenant-acme", "workspace-main", "user-1", ["ClaimsHandler"]));
+
+        Assert.True(TenantScopeReader.TryGetFromHeaders(context, out var scope, out _));
+        Assert.Equal(Acme, scope);
+        Assert.True(TenantScopeReader.TryGetFromHeadersOrQuery(context, out var queried, out _));
+        Assert.Equal(Acme, queried);
     }
 
     [Fact]

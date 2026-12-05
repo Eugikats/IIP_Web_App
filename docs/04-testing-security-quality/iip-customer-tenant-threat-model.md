@@ -194,7 +194,7 @@ Examples: Critical — foreign tenant blob prefix read succeeds. High — Publis
 | Path | Why it matters | Related Threat IDs |
 |---|---|---|
 | `src/InsuranceIntelligence.Api/Program.cs` | Auth middleware, membership authority, route filters | TM-001, TM-008 |
-| `src/InsuranceIntelligence.Api/Common/TenantScopeReader.cs` | Protected fallback to deployment scope | TM-001 |
+| `src/InsuranceIntelligence.Api/Common/TenantScopeReader.cs` | Scope comes first from the membership the middleware resolved (since 2026-12-05), then token claims; a multi-tenant deployment never falls back to a configured scope | TM-001 |
 | `src/InsuranceIntelligence.Api/Auth/RuntimeHeaderGuard.cs` | Client authority rejection | TM-001 |
 | `src/InsuranceIntelligence.Api/Documents/DocumentEndpoints.cs` | Upload scope/actor | TM-001, TM-005 |
 | `src/InsuranceIntelligence.Application/Compliance/ComplianceQueryService.cs` | Export permission, storage, audit | TM-002, TM-006, TM-009 |

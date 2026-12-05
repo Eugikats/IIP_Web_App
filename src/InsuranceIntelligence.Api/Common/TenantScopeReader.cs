@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using InsuranceIntelligence.Api.Auth;
+using InsuranceIntelligence.Application.Core;
 using InsuranceIntelligence.Domain.Common;
 using InsuranceIntelligence.Infrastructure.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,7 +11,8 @@ public static class TenantScopeReader
 {
     public static bool TryGetFromHeaders(HttpContext httpContext, out TenantScope scope, out string validationError)
     {
-        if (TryGetFromClaims(httpContext.User, out scope, out validationError))
+        if (TryGetFromResolvedMembership(httpContext, out scope, out validationError)
+            || TryGetFromClaims(httpContext.User, out scope, out validationError))
         {
             return true;
         }
@@ -34,7 +36,8 @@ public static class TenantScopeReader
 
     public static bool TryGetFromHeadersOrQuery(HttpContext httpContext, out TenantScope scope, out string validationError)
     {
-        if (TryGetFromClaims(httpContext.User, out scope, out validationError))
+        if (TryGetFromResolvedMembership(httpContext, out scope, out validationError)
+            || TryGetFromClaims(httpContext.User, out scope, out validationError))
         {
             return true;
         }
@@ -81,6 +84,22 @@ public static class TenantScopeReader
         }
 
         return TryCreate(options.TenantId, options.WorkspaceId, out scope, out validationError);
+    }
+
+    /// <summary>The organisation the request middleware resolved from the person's validated, active membership.
+    /// In a multi-tenant deployment a signed-in person's token carries no organisation claim (its tenant is a sign-in
+    /// directory, never an insurer), so without this every endpoint that read only claims refused them with "This
+    /// request does not identify an organisation": claim types, policy lookup, knowledge and others.</summary>
+    public static bool TryGetFromResolvedMembership(HttpContext httpContext, out TenantScope scope, out string validationError)
+    {
+        if (httpContext.RequestServices?.GetService<ITenantContextAccessor>() is { HasCurrent: true } tenantContext)
+        {
+            return TryCreate(tenantContext.Current.TenantId, tenantContext.Current.WorkspaceId, out scope, out validationError);
+        }
+
+        scope = new TenantScope(string.Empty, string.Empty);
+        validationError = "No organisation was resolved for this request.";
+        return false;
     }
 
     public static bool TryGetFromClaims(ClaimsPrincipal user, out TenantScope scope, out string validationError)

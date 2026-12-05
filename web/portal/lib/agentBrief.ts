@@ -32,8 +32,8 @@ export function briefFrom(metrics: Metrics): BriefItem[] {
   const add = (key: string, count: number | undefined, tone: BriefItem["tone"], href: string, sentence: (n: number) => string) => {
     if (typeof count === "number" && count > 0) items.push({ key, sentence: sentence(count), href, tone });
   };
-  add("breached", metrics.slaBreached, "danger", "/app/claims", (n) => `${plural(n, "claim is", "claims are")} past its service deadline.`);
-  add("at-risk", metrics.slaAtRisk, "warning", "/app/claims", (n) => `${plural(n, "claim is", "claims are")} close to its service deadline.`);
+  add("breached", metrics.slaBreached, "danger", "/app/claims", (n) => `${plural(n, "claim is past its", "claims are past their")} service deadline.`);
+  add("at-risk", metrics.slaAtRisk, "warning", "/app/claims", (n) => `${plural(n, "claim is close to its", "claims are close to their")} service deadline.`);
   add("approvals", metrics.pendingApprovals, "warning", "/app/work-items", (n) => `${plural(n, "approval is", "approvals are")} waiting for a person to decide.`);
   add("incomplete", metrics.incompleteClaims, "info", "/app/claims", (n) => `${plural(n, "claim is", "claims are")} missing documents.`);
   add("updates", metrics.customerUpdatesPending, "info", "/app/claims", (n) => `${plural(n, "customer update is", "customer updates are")} waiting to be sent.`);
