@@ -792,6 +792,8 @@ builder.Services.AddSingleton<IConversationInsightsQueue>(sp => sp.GetRequiredSe
 builder.Services.AddHostedService<InsuranceIntelligence.Api.Agents.ConversationInsightsWorker>();
 builder.Services.AddHostedService<InsuranceIntelligence.Api.Webhooks.OutboundWebhookWorker>();
 builder.Services.AddSingleton<InsuranceIntelligence.Api.Jobs.IBackgroundJobHandler, InsuranceIntelligence.Api.Integrations.WhatsAppAssistantJobHandler>();
+builder.Services.AddSingleton<InsuranceIntelligence.Api.Jobs.IBackgroundJobHandler, InsuranceIntelligence.Api.Campaigns.CampaignSendJobHandler>();
+builder.Services.AddScoped<InsuranceIntelligence.Application.Campaigns.CampaignService>();
 // WO-14: one instance backs both the emitter (called from the 5 real event sites) and the
 // recipient's own feed (list/read-state), same underlying repository either way.
 builder.Services.AddScoped<InsuranceIntelligence.Application.Notifications.NotificationService>();
@@ -2108,8 +2110,32 @@ app.MapPost("/api/v1/templates/{name}/{language}/submit", InsuranceIntelligence.
     .AddEndpointFilter(new PermissionEndpointFilter(Permission.ConfigureIntegrations));
 app.MapPost("/api/v1/templates/{name}/{language}/decision", InsuranceIntelligence.Api.Templates.TemplateEndpoints.Decide)
     .AddEndpointFilter(new PermissionEndpointFilter(Permission.ConfigureIntegrations));
+app.MapPost("/api/v1/templates/sync", InsuranceIntelligence.Api.Templates.TemplateEndpoints.Sync)
+    .AddEndpointFilter(new PermissionEndpointFilter(Permission.ConfigureIntegrations));
+app.MapDelete("/api/v1/templates/{name}/{language}", InsuranceIntelligence.Api.Templates.TemplateEndpoints.Delete)
+    .AddEndpointFilter(new PermissionEndpointFilter(Permission.ConfigureIntegrations));
+app.MapPost("/api/v1/templates/header-image", InsuranceIntelligence.Api.Templates.TemplateEndpoints.UploadHeaderImage)
+    .AddEndpointFilter(new PermissionEndpointFilter(Permission.ConfigureIntegrations));
+app.MapGet("/api/v1/templates/header-image/{assetId}", InsuranceIntelligence.Api.Templates.TemplateEndpoints.GetHeaderImage)
+    .AddEndpointFilter(new PermissionEndpointFilter(Permission.ManageCustomerCommunications));
 app.MapPost("/api/v1/templates/import", InsuranceIntelligence.Api.Templates.TemplateEndpoints.Import)
     .AddEndpointFilter(new PermissionEndpointFilter(Permission.ConfigureIntegrations));
+app.MapGet("/api/v1/campaigns", InsuranceIntelligence.Api.Campaigns.CampaignEndpoints.List)
+    .AddEndpointFilter(new PermissionEndpointFilter(Permission.ManageCustomerCommunications));
+app.MapPost("/api/v1/campaigns", InsuranceIntelligence.Api.Campaigns.CampaignEndpoints.Create)
+    .AddEndpointFilter(new PermissionEndpointFilter(Permission.ManageCustomerCommunications));
+app.MapGet("/api/v1/campaigns/{campaignId}", InsuranceIntelligence.Api.Campaigns.CampaignEndpoints.Get)
+    .AddEndpointFilter(new PermissionEndpointFilter(Permission.ManageCustomerCommunications));
+app.MapGet("/api/v1/campaigns/{campaignId}/preview", InsuranceIntelligence.Api.Campaigns.CampaignEndpoints.Preview)
+    .AddEndpointFilter(new PermissionEndpointFilter(Permission.ManageCustomerCommunications));
+app.MapPost("/api/v1/campaigns/{campaignId}/test", InsuranceIntelligence.Api.Campaigns.CampaignEndpoints.Test)
+    .AddEndpointFilter(new PermissionEndpointFilter(Permission.ManageCustomerCommunications));
+app.MapPost("/api/v1/campaigns/{campaignId}/start", InsuranceIntelligence.Api.Campaigns.CampaignEndpoints.Start)
+    .AddEndpointFilter(new PermissionEndpointFilter(Permission.ManageCustomerCommunications));
+app.MapPost("/api/v1/campaigns/{campaignId}/pause", InsuranceIntelligence.Api.Campaigns.CampaignEndpoints.Pause)
+    .AddEndpointFilter(new PermissionEndpointFilter(Permission.ManageCustomerCommunications));
+app.MapPost("/api/v1/campaigns/{campaignId}/cancel", InsuranceIntelligence.Api.Campaigns.CampaignEndpoints.Cancel)
+    .AddEndpointFilter(new PermissionEndpointFilter(Permission.ManageCustomerCommunications));
 app.MapGet("/api/v1/events/types", InsuranceIntelligence.Api.BankEvents.EventEndpoints.Types)
     .AddEndpointFilter(new PermissionEndpointFilter(Permission.ManageSalesLeads));
 app.MapGet("/api/v1/events", InsuranceIntelligence.Api.BankEvents.EventEndpoints.List)

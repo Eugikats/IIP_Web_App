@@ -81,8 +81,9 @@ public static class DefaultDocumentTypeCatalog
         ("Invoice", "Invoice", "Shows the cost of repair, replacement or treatment.", Documents.DocumentType.Invoice),
         ("MedicalReport", "Medical report", "A doctor's account of the injury or treatment.", Documents.DocumentType.MedicalReport),
         ("PhotoEvidence", "Photos of the damage", "Photos showing what happened.", Documents.DocumentType.PhotoEvidence),
-        ("CustomerId", "Your ID", "Confirms the claim is yours.", Documents.DocumentType.CustomerId),
+        ("CustomerId", "Your ID or driving permit", "Confirms the claim is yours, or that the driver was licensed.", Documents.DocumentType.CustomerId),
         ("GarageEstimate", "Garage estimate", "A garage's estimate to repair the vehicle.", Documents.DocumentType.GarageEstimate),
+        ("VehicleLogbook", "Vehicle logbook", "Shows who owns the vehicle and its registration.", Documents.DocumentType.VehicleLogbook),
     ];
 
     public static IReadOnlyCollection<DocumentTypeDefinition> BuildFor(TenantScope scope, string systemActorId, DateTimeOffset now) =>

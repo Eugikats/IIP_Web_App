@@ -130,6 +130,7 @@ public static class InfrastructureRegistration
         services.AddScoped<InsuranceIntelligence.Application.DemoScenarios.DemoCustomerService>();
         services.AddScoped<InsuranceIntelligence.Application.Rules.RuleEngine>();
         services.AddScoped<InsuranceIntelligence.Application.BankEvents.IBankEventFileSink, InsuranceIntelligence.Application.BankEvents.EventFileSink>();
+        services.AddSingleton<InsuranceIntelligence.Application.Templates.TemplateMediaCache>();
         services.AddScoped<InsuranceIntelligence.Application.Templates.TemplateMessageService>();
         services.AddScoped<InsuranceIntelligence.Application.Workspaces.IWorkspaceBrandResolver>(sp => sp.GetRequiredService<InsuranceIntelligence.Application.Workspaces.WorkspaceBrandService>());
         services.AddScoped<InsuranceIntelligence.Domain.Integrations.IDataConnectorRepository, InsuranceIntelligence.Infrastructure.Connectors.EfDataConnectorRepository>();
@@ -227,6 +228,7 @@ public static class InfrastructureRegistration
         services.AddScoped<InsuranceIntelligence.Application.Marketplace.MarketplaceFulfillmentService>();
         services.AddHttpClient<InsuranceIntelligence.Domain.Integrations.IWhatsAppGraphValidationClient, MetaGraphWhatsAppValidationClient>();
         services.AddHttpClient<InsuranceIntelligence.Domain.Integrations.IWhatsAppPhoneNumberLifecycleClient, MetaPhoneNumberLifecycleClient>();
+        services.AddHttpClient<InsuranceIntelligence.Domain.Integrations.IWhatsAppTemplateProvider, MetaWhatsAppTemplateClient>();
 
         // The real inbound/outbound providers are registered unconditionally now (blueprint §3.3,
         // §4.4) rather than gated on INSURANCEINTELLIGENCE_CHANNEL_PROVIDER, this was previously

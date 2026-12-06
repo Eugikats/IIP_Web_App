@@ -124,6 +124,15 @@ public sealed class DeterministicThenAiIntentClassifier : IIntentClassifier
             return Result(IntentType.ShowPendingApprovals, 0.9m);
         }
 
+        // "Which documents must a customer provide for a motor claim?" asks what the policy requires, not which
+        // claims are short of papers, so it goes to the policy answer. A question about gaps names them.
+        if (Mentions(normalized, "document", "documents", "papers", "paperwork")
+            && Mentions(normalized, "must", "should", "need to", "needs to", "required for", "requirements", "provide", "submit", "supply", "bring")
+            && !Mentions(normalized, "missing", "incomplete", "outstanding", "checklist", "show ", "list ", "which claims", "how many"))
+        {
+            return Result(IntentType.AnswerPolicyQuestion, 0.86m);
+        }
+
         if (Mentions(normalized, "document", "missing", "incomplete", "checklist", "evidence pack"))
         {
             return Result(IntentType.ShowMissingDocuments, 0.9m);

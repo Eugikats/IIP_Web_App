@@ -71,6 +71,10 @@ public static class BackgroundQueues
     /// <summary>Answering customers on WhatsApp (build-loop item 27). Its own line so a customer is never
     /// waiting behind a slow document being read.</summary>
     public const string CustomerAssistant = "customer-assistant";
+
+    /// <summary>Sending a campaign: one message to each person on an uploaded list. Its own line so a long
+    /// send never holds up a customer's reply or a document being read.</summary>
+    public const string Campaigns = "campaigns";
 }
 
 public static class BackgroundJobTypes
@@ -79,6 +83,7 @@ public static class BackgroundJobTypes
     public const string ClaimReview = "claim.review";
     public const string ClaimsPackSend = "claims.pack.send";
     public const string CustomerAssistantRespond = "customer.assistant.respond";
+    public const string CampaignSend = "campaign.send";
 }
 
 public interface IBackgroundJobStore

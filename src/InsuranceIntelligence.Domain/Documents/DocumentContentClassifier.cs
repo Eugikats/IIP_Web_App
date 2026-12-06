@@ -28,6 +28,7 @@ public static class DocumentContentClassifier
         (DocumentType.GarageEstimate, ["repair estimate", "estimate of repair", "garage estimate", "repair quotation", "proforma invoice", "pro-forma invoice", "quotation for repair"]),
         (DocumentType.ClaimForm, ["claim form", "claim notification", "notification of claim", "motor accident claim", "accident claim", "motor claim", "windscreen glass claim"]),
         (DocumentType.CustomerId, ["national identity card", "national identification card", "national id card", "driving permit", "driving licence", "driving license"]),
+        (DocumentType.VehicleLogbook, ["vehicle logbook", "log book", "logbook", "certificate of registration", "vehicle registration certificate"]),
         (DocumentType.Invoice, ["tax invoice", "invoice no", "invoice number", "receipt no", "receipt number", "official receipt"]),
     ];
 
@@ -40,6 +41,7 @@ public static class DocumentContentClassifier
         (DocumentType.Invoice, ["invoice", "receipt", "bill"]),
         (DocumentType.MedicalReport, ["medical", "discharge", "hospital", "doctor"]),
         (DocumentType.PhotoEvidence, ["photo", "photograph", "picture"]),
+        (DocumentType.VehicleLogbook, ["logbook"]),
         (DocumentType.CustomerId, ["id", "nin", "licence", "license", "permit", "passport"]),
     ];
 

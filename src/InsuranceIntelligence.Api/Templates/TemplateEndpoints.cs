@@ -28,7 +28,8 @@ public static class TemplateEndpoints
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["tenantScope"] = [scopeError] });
         }
 
-        return Results.Ok((await catalogue.ListAsync(scope, cancellationToken)).Select(Describe));
+        var canPublish = catalogue.CanPublish(scope);
+        return Results.Ok((await catalogue.ListAsync(scope, cancellationToken)).Select(template => Describe(template, canPublish)));
     }
 
     public static Task<IResult> SaveDraft(
@@ -39,14 +40,92 @@ public static class TemplateEndpoints
                 scope,
                 new MessageTemplate(
                     name, language, ParseCategory(request.Category), TemplateStatus.Draft, request.Purpose ?? string.Empty, request.Body ?? string.Empty,
-                    request.Parameters ?? [], request.Buttons ?? [], DateTimeOffset.UtcNow),
-                userId, cancellationToken)));
+                    request.Parameters ?? [], request.Buttons ?? [], DateTimeOffset.UtcNow)
+                {
+                    HeaderFormat = NormaliseHeader(request.HeaderFormat),
+                    HeaderTextValue = request.HeaderText,
+                    HeaderAssetId = request.HeaderAssetId,
+                    Footer = request.Footer,
+                    LinkButtons = (request.LinkButtons ?? []).Select(link => new TemplateLinkButton(
+                        string.Equals(link.Kind, "Phone", StringComparison.OrdinalIgnoreCase) ? TemplateLinkButton.Phone
+                        : string.Equals(link.Kind, "Url", StringComparison.OrdinalIgnoreCase) ? TemplateLinkButton.Url : link.Kind ?? string.Empty,
+                        link.Label ?? string.Empty, link.Value ?? string.Empty)).ToArray(),
+                    Examples = request.Examples,
+                },
+                userId, cancellationToken), catalogue.CanPublish(scope)));
+
+    public static Task<IResult> Sync(
+        TemplateCatalogService catalogue, IAuditWriter audit, InfrastructureOptions options, HttpContext httpContext, CancellationToken cancellationToken) =>
+        Change(httpContext, options, "synced", "whatsapp", audit, async (scope, userId) =>
+            await catalogue.SyncAsync(scope, userId, cancellationToken));
+
+    public static Task<IResult> Delete(
+        string name, string language, TemplateCatalogService catalogue, IAuditWriter audit,
+        InfrastructureOptions options, HttpContext httpContext, CancellationToken cancellationToken) =>
+        Change(httpContext, options, "removed", name, audit, async (scope, _) =>
+        {
+            await catalogue.DeleteAsync(scope, name, language, cancellationToken);
+            return new { removed = true };
+        });
+
+    /// <summary>Keeps the picture a template carries in its header and returns the id the template refers to it by.</summary>
+    public static async Task<IResult> UploadHeaderImage(
+        HttpRequest httpRequest, TemplateCatalogService catalogue, IAuditWriter audit,
+        InfrastructureOptions options, HttpContext httpContext, CancellationToken cancellationToken)
+    {
+        if (!httpRequest.HasFormContentType)
+        {
+            return Results.Problem("Send the picture as a file.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var form = await httpRequest.ReadFormAsync(cancellationToken);
+        var file = form.Files.FirstOrDefault();
+        if (file is null)
+        {
+            return Results.Problem("Choose a picture.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        if (file.Length > TemplateCatalogService.MaxPictureBytes)
+        {
+            return Results.Problem("The picture is larger than 4 MB. Choose a smaller one.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer, cancellationToken);
+        var bytes = buffer.ToArray();
+        return await Change(httpContext, options, "picture added", "header", audit, async (scope, _) =>
+            new { assetId = await catalogue.SaveAssetAsync(scope, bytes, cancellationToken) });
+    }
+
+    public static async Task<IResult> GetHeaderImage(
+        string assetId, TemplateCatalogService catalogue, InfrastructureOptions options, HttpContext httpContext, CancellationToken cancellationToken)
+    {
+        if (DemoAuthorization.Require(httpContext, options, Permission.ManageCustomerCommunications) is { } forbidden)
+        {
+            return forbidden;
+        }
+
+        if (!WorkflowEndpoints.TryResolveScope(httpContext, out var scope, out _, out var scopeError))
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["tenantScope"] = [scopeError] });
+        }
+
+        var asset = await catalogue.GetAssetAsync(scope, assetId, cancellationToken);
+        return asset is null ? Results.NotFound() : Results.File(asset.Bytes, asset.ContentType);
+    }
+
+    private static string? NormaliseHeader(string? value) => (value ?? string.Empty).Trim().ToLowerInvariant() switch
+    {
+        "text" => MessageTemplate.HeaderText,
+        "image" => MessageTemplate.HeaderImage,
+        _ => null,
+    };
 
     public static Task<IResult> Submit(
         string name, string language, TemplateCatalogService catalogue, IAuditWriter audit,
         InfrastructureOptions options, HttpContext httpContext, CancellationToken cancellationToken) =>
         Change(httpContext, options, "submitted", name, audit, async (scope, userId) =>
-            Describe(await catalogue.SubmitAsync(scope, name, language, userId, cancellationToken)));
+            Describe(await catalogue.SubmitAsync(scope, name, language, userId, cancellationToken), catalogue.CanPublish(scope)));
 
     public static Task<IResult> Decide(
         string name, string language, TemplateDecisionRequest request, TemplateCatalogService catalogue, IAuditWriter audit,
@@ -58,7 +137,7 @@ public static class TemplateEndpoints
                 throw TemplateException.Invalid("A decision is approved, rejected or paused.");
             }
 
-            return Describe(await catalogue.RecordDecisionAsync(scope, name, language, decision, request.Note, userId, cancellationToken));
+            return Describe(await catalogue.RecordDecisionAsync(scope, name, language, decision, request.Note, userId, cancellationToken), catalogue.CanPublish(scope));
         });
 
     public static Task<IResult> Import(
@@ -129,8 +208,17 @@ public static class TemplateEndpoints
     private static TemplateCategory ParseCategory(string? value) =>
         Enum.TryParse<TemplateCategory>(value, ignoreCase: true, out var category) ? category : TemplateCategory.Utility;
 
-    private static object Describe(MessageTemplate template) => new
+    private static object Describe(MessageTemplate template, bool canPublish) => new
     {
+        canPublish,
+        headerFormat = template.HeaderFormat ?? MessageTemplate.HeaderNone,
+        headerText = template.HeaderTextValue,
+        headerAssetId = template.HeaderAssetId,
+        template.Footer,
+        linkButtons = (template.LinkButtons ?? []).Select(link => new { kind = link.Kind, label = link.Label, value = link.Value }),
+        examples = template.ExampleValues(),
+        template.ProviderTemplateId,
+        template.SubmittedAt,
         template.Name,
         template.Language,
         category = template.Category.ToString(),
@@ -150,7 +238,18 @@ public static class TemplateEndpoints
     };
 }
 
-public sealed record TemplateEditRequest(string? Category, string? Purpose, string? Body, IReadOnlyList<string>? Parameters, IReadOnlyList<string>? Buttons);
+public sealed record TemplateLinkRequest(string? Kind, string? Label, string? Value);
+
+public sealed record TemplateEditRequest(
+    string? Category, string? Purpose, string? Body, IReadOnlyList<string>? Parameters, IReadOnlyList<string>? Buttons)
+{
+    public string? HeaderFormat { get; init; }
+    public string? HeaderText { get; init; }
+    public string? HeaderAssetId { get; init; }
+    public string? Footer { get; init; }
+    public IReadOnlyList<TemplateLinkRequest>? LinkButtons { get; init; }
+    public IReadOnlyList<string>? Examples { get; init; }
+}
 
 public sealed record TemplateDecisionRequest(string? Decision, string? Note);
 

@@ -328,6 +328,15 @@ public sealed class ClaimsSummaryService(
 
         return $"- {document.DocumentType} ({document.OriginalFileName}), status: {document.ProcessingStatus}, "
             + $"classification confidence: {document.Classification.ConfidenceScore:0.00}, human-verified: {document.Extraction.Approved}, "
-            + $"fields: {fieldsLine}";
+            + $"fields: {fieldsLine}" + DocumentCheckText(document);
+    }
+
+    private static string DocumentCheckText(CaseDocument document)
+    {
+        var found = document.ValidationWarnings
+            .Where(warning => warning.Code.StartsWith("document.check.", StringComparison.Ordinal))
+            .Select(warning => warning.Message)
+            .ToArray();
+        return found.Length == 0 ? string.Empty : $", document checks: {string.Join(" ", found)}";
     }
 }

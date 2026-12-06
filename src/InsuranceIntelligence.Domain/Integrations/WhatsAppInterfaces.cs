@@ -46,6 +46,16 @@ public interface IWhatsAppOutboundProvider
         string inboundProviderMessageId,
         CancellationToken cancellationToken = default) => Task.FromResult(false);
 
+    /// <summary>Uploads a picture or file to WhatsApp for the sending number, returning the id a template header refers
+    /// to. A provider without the capability refuses it.</summary>
+    Task<(bool Ok, string? MediaId, string? SafeError)> UploadMediaAsync(
+        string businessPhoneNumberId,
+        byte[] content,
+        string contentType,
+        string fileName,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<(bool, string?, string?)>((false, null, "Media upload is not supported by this provider."));
+
     /// <summary>Sends an OGG/Opus voice note. A provider without the capability refuses it, and
     /// the caller sends text instead.</summary>
     Task<WhatsAppProviderSendResult> SendVoiceNoteAsync(

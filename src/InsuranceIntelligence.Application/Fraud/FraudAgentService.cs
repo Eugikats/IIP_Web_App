@@ -342,7 +342,19 @@ public sealed class FraudAgentService(
                 : $"{field.Key}={field.Value}")
             .ToArray();
         var fieldsLine = fields.Length == 0 ? "no fields were read" : string.Join(", ", fields);
-        return $"Document {document.DisplayName ?? document.OriginalFileName} ({document.DocumentType}), status {document.ProcessingStatus}; {fieldsLine}.";
+        var checks = DocumentCheckText(document);
+        return $"Document {document.DisplayName ?? document.OriginalFileName} ({document.DocumentType}), status {document.ProcessingStatus}; {fieldsLine}.{checks}";
+    }
+
+    /// <summary>What the platform's own checks found on the document itself (the total does not add up, no signature),
+    /// so the review can raise it instead of trusting the printed numbers.</summary>
+    private static string DocumentCheckText(CaseDocument document)
+    {
+        var found = document.ValidationWarnings
+            .Where(warning => warning.Code.StartsWith("document.check.", StringComparison.Ordinal))
+            .Select(warning => warning.Message)
+            .ToArray();
+        return found.Length == 0 ? string.Empty : $" Document checks: {string.Join(" ", found)}";
     }
 
     private static string BuildPrompt(Gathered gathered)

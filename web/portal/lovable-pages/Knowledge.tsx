@@ -15,6 +15,7 @@ import { GovernedActionDialog } from "@/components/GovernedActionDialog";
 import PolicyQuestionPanel from "@/components/PolicyQuestionPanel";
 import { LOVABLE_VISUAL_PARITY_MODE } from "@/lib/lovable-parity/mode";
 import ConnectedFolders from "@/components/connectors/ConnectedFolders";
+import { humanizeIdentifier } from "@/lib/format";
 
 // "violet" is Badge's legacy tone alias, it degrades to "info" internally (design language §8.7:
 // violet marks actions, not status), so customer_confidential uses "info" directly in new code.
@@ -285,7 +286,7 @@ export default function Knowledge() {
                       {d.title}
                     </button>
                   </TableCell>
-                  <TableCell className="text-dls-text-secondary">{d.category}</TableCell>
+                  <TableCell className="text-dls-text-secondary">{humanizeIdentifier(d.category)}</TableCell>
                   <TableCell><Badge tone={SENS_TONE[d.sensitivity]}>{SENS_LABEL[d.sensitivity]}</Badge></TableCell>
                   <TableCell><Badge tone={d.status === "Approved" ? "success" : d.status === "Archived" ? "neutral" : "warning"}>{d.status}</Badge></TableCell>
                   <TableCell>{d.retrievalEligible ? <Badge tone="success">Eligible</Badge> : <Badge tone="error">Blocked</Badge>}</TableCell>
@@ -437,7 +438,7 @@ function Field({
     <UIField label={required ? `${label} *` : label} htmlFor={id}>
       {as === "select" && options ? (
         <Select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="w-full">
-          {options.map((option) => <option key={option} value={option}>{option}</option>)}
+          {options.map((option) => <option key={option} value={option}>{humanizeIdentifier(option)}</option>)}
         </Select>
       ) : (
         <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} type={type} />

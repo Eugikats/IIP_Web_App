@@ -1,6 +1,8 @@
 using InsuranceIntelligence.Api.Auth;
 using InsuranceIntelligence.Api.Common;
 using InsuranceIntelligence.Application.Core;
+using InsuranceIntelligence.Application.Fraud;
+using InsuranceIntelligence.Domain.Administration;
 using InsuranceIntelligence.Application.Notifications;
 using InsuranceIntelligence.Domain.Audit;
 using InsuranceIntelligence.Domain.Cases;
@@ -134,7 +136,9 @@ public static class CaseEndpoints
         CaseIntakeService service,
         IAuditRepository auditRepository,
         HttpContext httpContext,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IClaimAssessmentService? assessments = null,
+        IPermissionService? permissions = null)
     {
         if (!TryResolveScope(httpContext, out var scope, out _, out var validationError))
         {
@@ -156,7 +160,48 @@ public static class CaseEndpoints
         }
 
         var auditEvents = await auditRepository.ListForCaseAsync(caseId, cancellationToken);
+        claimCase = await WithAssessedRiskAsync(claimCase, scope, assessments, permissions, cancellationToken);
         return Results.Ok(CaseMapper.ToResponse(claimCase, auditEvents));
+    }
+
+    /// <summary>The risk shown at the top of a claim is the higher of the level set at intake and what the claim's own
+    /// assessment found since, so a claim scored High on its evidence is never headed "Low" with "no risk signals".
+    /// Only a person who may see fraud signals is shown the assessment's reasons; nothing here is saved.</summary>
+    private static async Task<ClaimCase> WithAssessedRiskAsync(
+        ClaimCase claimCase, TenantScope scope, IClaimAssessmentService? assessments,
+        IPermissionService? permissions, CancellationToken cancellationToken)
+    {
+        if (assessments is null || permissions is null
+            || !await permissions.HasPermissionAsync(Permission.ViewFraudSignals, cancellationToken))
+        {
+            return claimCase;
+        }
+
+        ClaimAssessmentDto? assessment;
+        try
+        {
+            assessment = await assessments.GetAsync(scope, claimCase.CaseId, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return claimCase;
+        }
+
+        if (assessment is null)
+        {
+            return claimCase;
+        }
+
+        string[] order = ["Low", "Medium", "High", "Critical"];
+        var assessed = assessment.Score.Band switch { "High" or "Elevated" => "High", "Moderate" => "Medium", _ => "Low" };
+        var current = Array.FindIndex(order, level => string.Equals(level, claimCase.RiskLevel, StringComparison.OrdinalIgnoreCase));
+        var level = Array.IndexOf(order, assessed) > current ? assessed : claimCase.RiskLevel;
+        var signals = (claimCase.AdvisoryRiskSignals ?? [])
+            .Concat(assessment.Score.Factors.Where(factor => factor.Counts && factor.Strength == "Strong").Select(factor => factor.Reason))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(6)
+            .ToArray();
+        return claimCase with { RiskLevel = level, AdvisoryRiskSignals = signals };
     }
 
     /// <summary>The claim's progress (outcome H): the pinned product's own configured claim

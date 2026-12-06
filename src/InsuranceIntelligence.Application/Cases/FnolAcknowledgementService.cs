@@ -161,6 +161,7 @@ internal static class StaticDocumentTypeLabel
             DocumentType.PhotoEvidence => "Photo evidence",
             DocumentType.CustomerId => "Customer ID",
             DocumentType.GarageEstimate => "Garage estimate",
+            DocumentType.VehicleLogbook => "Vehicle logbook",
             _ => "Supporting document",
         };
 }

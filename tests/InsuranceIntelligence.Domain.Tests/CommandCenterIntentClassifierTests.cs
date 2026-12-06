@@ -27,6 +27,9 @@ public sealed class CommandCenterIntentClassifierTests
     [InlineData("How do we handle medical insurance?")]
     [InlineData("Explain the UAIS subsidy tiers")]
     [InlineData("What does third party only mean?")]
+    // What the policy requires of a customer is a policy question, not a list of claims short of papers.
+    [InlineData("Which documents must a customer provide for a motor own damage claim?")]
+    [InlineData("What documents are required for a theft claim?")]
     public void PolicyKnowledgeQuestions_RouteToGroundedAi(string message) =>
         Assert.Equal(IntentType.AnswerPolicyQuestion, Classify(message));
 
@@ -34,6 +37,7 @@ public sealed class CommandCenterIntentClassifierTests
     [InlineData("Which claims do I need to review today?", IntentType.ShowAttentionClaims)]
     [InlineData("Show me SLA breaches", IntentType.ShowSlaBreaches)]
     [InlineData("What is missing on these claims?", IntentType.ShowMissingDocuments)]
+    [InlineData("Which claims are missing documents?", IntentType.ShowMissingDocuments)]
     [InlineData("Show pending approvals", IntentType.ShowPendingApprovals)]
     [InlineData("Give me a management summary", IntentType.GenerateManagementSummary)]
     [InlineData("Draft a customer update", IntentType.PrepareCustomerUpdateDraft)]

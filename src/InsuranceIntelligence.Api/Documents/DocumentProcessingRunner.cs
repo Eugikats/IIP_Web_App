@@ -53,19 +53,32 @@ public static class DocumentProcessingRunner
                 cancellationToken);
             var rules = DocumentFieldValidator.ResolveRules(
                 scope, await fieldValidationRuleRepository.ListAsync(scope, cancellationToken));
+            // A picture has no words to read, so the reading service cannot name it. The person who filed it chose
+            // what it is; that choice stands, and says so in the provider name, instead of leaving it "Unknown".
+            var classification = processingResult.Classification;
+            if (classification.DocumentType == DocumentType.Unknown
+                && !string.IsNullOrWhiteSpace(stored.DocumentTypeKey)
+                && Enum.TryParse<DocumentType>(stored.DocumentTypeKey, ignoreCase: true, out var chosen)
+                && chosen != DocumentType.Unknown)
+            {
+                classification = new DocumentClassificationResult(chosen, 0.60m, "UploaderChoice", DateTimeOffset.UtcNow);
+            }
+
             var fieldWarnings = DocumentFieldValidator.Evaluate(
                 rules,
-                processingResult.Classification.DocumentType,
+                classification.DocumentType,
                 claimCase.ProductLine,
                 processingResult.Extraction.Fields);
+            var consistencyWarnings = DocumentConsistencyChecks.Evaluate(
+                classification.DocumentType, processingResult.Extraction.Fields, processingResult.Extraction.ProviderName);
 
             var processed = stored with
             {
-                DocumentType = processingResult.Classification.DocumentType,
+                DocumentType = classification.DocumentType,
                 ProcessingStatus = DocumentProcessingStatus.Processed,
-                Classification = processingResult.Classification,
+                Classification = classification,
                 Extraction = processingResult.Extraction,
-                ValidationWarnings = processingResult.ValidationWarnings.Concat(fieldWarnings).ToArray(),
+                ValidationWarnings = processingResult.ValidationWarnings.Concat(fieldWarnings).Concat(consistencyWarnings).ToArray(),
                 ProcessedAt = DateTimeOffset.UtcNow
             };
 

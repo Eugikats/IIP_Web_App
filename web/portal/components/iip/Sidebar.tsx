@@ -7,7 +7,7 @@ import {
   MessageSquare, ListChecks, FileSearch, Inbox, GraduationCap, FileText, LineChart,
   Users, Building2, Mail, BookOpen, ShieldAlert, Gavel, ScrollText,
   Search, LogOut, ShieldCheck, Plug, LifeBuoy, Settings,
-  ChevronsLeft, ChevronsRight, Compass, Home, RefreshCw, MonitorDot, Sparkles, Bot, LayoutGrid, ArrowLeft, Grip,
+  ChevronsLeft, ChevronsRight, Compass, Home, RefreshCw, MonitorDot, Sparkles, Bot, LayoutGrid, ArrowLeft, Grip, Send,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/context/UIStateContext";
@@ -66,6 +66,7 @@ export const MORE_TOOLS: { title: string; items: { to: string; label: string; ic
     items: [
       { to: "/app/customers", label: "Customers", icon: Users },
       { to: "/app/communications", label: "Communications", icon: Mail },
+      { to: "/app/campaigns", label: "Campaigns", icon: Send },
       { to: "/app/retention", label: "Retention", icon: RefreshCw },
       { to: "/app/documents", label: "Documents", icon: FileText },
     ],

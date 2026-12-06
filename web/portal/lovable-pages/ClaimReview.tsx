@@ -466,11 +466,20 @@ function ClaimReviewLive({ claimId }: { claimId: string }) {
 
   const completeness = detail.completenessScore > 1 ? detail.completenessScore / 100 : detail.completenessScore;
   const sla = detail.slaDueAt ? (new Date(detail.slaDueAt).getTime() < Date.now() ? "Breached" : "Normal") : "Normal";
-  const documentItems = detail.documents.map((document) => ({
-    label: document.documentType,
-    present: document.processingStatus !== "Missing" && document.processingStatus !== "MissingDocuments",
-    lowConfidence: document.classificationConfidence > 0 && document.classificationConfidence < 0.75,
-  }));
+  // One line per kind of document, with how many were received, in words a person uses.
+  const documentItems = Array.from(
+    detail.documents.reduce((groups, document) => {
+      const label = documentTypeLabel(document.documentType);
+      const present = document.processingStatus !== "Missing" && document.processingStatus !== "MissingDocuments";
+      const lowConfidence = document.classificationConfidence > 0 && document.classificationConfidence < 0.75;
+      const group = groups.get(label) ?? { label, count: 0, present: false, lowConfidence: false };
+      group.count += 1;
+      group.present = group.present || present;
+      group.lowConfidence = group.lowConfidence || lowConfidence;
+      groups.set(label, group);
+      return groups;
+    }, new Map<string, { label: string; count: number; present: boolean; lowConfidence: boolean }>()).values(),
+  ).map((group) => ({ ...group, label: group.count > 1 ? `${group.label} (${group.count})` : group.label }));
   const firstExtractionHref = extractionHref(claimId, detail.documents[0]?.documentId);
 
   // Outcome H: one primary action, everything else behind a More menu, not a wall of equally-

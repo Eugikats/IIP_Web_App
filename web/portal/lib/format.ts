@@ -144,9 +144,11 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   ClaimForm: "Claim form",
   PoliceAbstract: "Police abstract",
   MedicalReport: "Medical report",
-  PhotoEvidence: "Photo evidence",
-  CustomerId: "Customer ID",
+  PhotoEvidence: "Photos of the damage",
+  CustomerId: "ID or driving permit",
   GarageEstimate: "Garage estimate",
+  VehicleLogbook: "Vehicle logbook",
+  Invoice: "Invoice",
   Unknown: "Unclassified",
 };
 

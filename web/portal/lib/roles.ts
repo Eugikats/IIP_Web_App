@@ -125,6 +125,7 @@ export const ROUTE_ACCESS: RouteAccessRule[] = [
   { path: "/app/customers", requiredAny: ["ViewCustomers"] },
   { path: "/app/documents", requiredAny: ["ViewAllClaims"] },
   { path: "/app/communications", requiredAny: ["ViewAssignedClaims", "ViewAllClaims"] },
+  { path: "/app/campaigns", requiredAny: ["ManageCustomerCommunications"] },
   { path: "/app/acquisition", requiredAny: ["ViewSalesLeads"] },
   // The workspace is the staff landing surface. Its tools and data remain individually permission-gated.
   { path: "/app/workspace", requiredAny: [] },

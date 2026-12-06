@@ -30,6 +30,7 @@ public sealed class BackgroundJobWorker(
 
         loops.Add(Loop([BackgroundQueues.ClaimReview], $"{Environment.MachineName}:{Environment.ProcessId}:review", stoppingToken));
         loops.Add(Loop([BackgroundQueues.CustomerAssistant], $"{Environment.MachineName}:{Environment.ProcessId}:assistant", stoppingToken));
+        loops.Add(Loop([BackgroundQueues.Campaigns], $"{Environment.MachineName}:{Environment.ProcessId}:campaigns", stoppingToken));
         await Task.WhenAll(loops);
     }
 

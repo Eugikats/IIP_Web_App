@@ -15,14 +15,30 @@ namespace InsuranceIntelligence.Api.Documents;
 /// </summary>
 public static class DocumentTypeCatalogEndpoints
 {
+    /// <summary>The kinds of document a person can pick when uploading. Given a claim, the workspace's own extra kinds
+    /// are limited to those that claim's product asks for, so a motor claim is not offered a burial permit.</summary>
     public static async Task<IResult> ListUploadOptions(
         IDocumentTypeCatalogRepository repository,
+        ICaseRepository caseRepository,
+        ICaseDocumentRepository documentRepository,
+        IDocumentChecklistProvider checklistProvider,
         HttpContext httpContext,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? caseId = null)
     {
         if (!WorkflowEndpoints.TryResolveScope(httpContext, out var scope, out _, out var validationError))
         {
             return WorkflowEndpoints.Validation("tenantScope", validationError);
+        }
+
+        HashSet<string>? relevantCustomKeys = null;
+        if (caseId is { } id && await caseRepository.GetAsync(id, cancellationToken) is { } claimCase && claimCase.Scope.Matches(scope))
+        {
+            var documents = await documentRepository.ListForCaseAsync(id, scope, cancellationToken);
+            var checklist = await checklistProvider.BuildChecklistAsync(claimCase, documents, cancellationToken);
+            relevantCustomKeys = checklist.CustomRequired.Select(item => item.Key)
+                .Concat(checklist.CustomOptional.Select(item => item.Key))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
 
         var current = await repository.ListCurrentAsync(scope, cancellationToken);
@@ -44,7 +60,8 @@ public static class DocumentTypeCatalogEndpoints
         }
 
         options.AddRange(current
-            .Where(definition => definition.Active && definition.BuiltInType is null)
+            .Where(definition => definition.Active && definition.BuiltInType is null
+                && (relevantCustomKeys is null || relevantCustomKeys.Contains(definition.Key)))
             .Select(definition => new DocumentTypeUploadOption(definition.Key, definition.CustomerLabel, definition.Description)));
 
         return Results.Ok(options.OrderBy(option => option.CustomerLabel, StringComparer.OrdinalIgnoreCase).ToArray());

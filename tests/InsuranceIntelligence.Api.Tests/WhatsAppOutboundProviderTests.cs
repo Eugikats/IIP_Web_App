@@ -39,6 +39,27 @@ public sealed class WhatsAppOutboundProviderTests
     }
 
     [Fact]
+    public async Task SendAsync_Template_WithNumberedValuesIsPositional_AndCarriesAHeaderPicture()
+    {
+        var handler = new CapturingHandler(HttpStatusCode.OK, """{"messages":[{"id":"wamid.campaign"}]}""");
+        var provider = new WhatsAppCloudApiOutboundProvider(new StaticWhatsAppRuntimeSettingsProvider(ConfiguredSettings()), new HttpClient(handler));
+
+        var result = await provider.SendAsync(new WhatsAppProviderSendRequest(
+            "phone-1", "256772118001", "Rendered customer copy", "spring_offer", "en_US", null, "send-3",
+            new Dictionary<string, string> { ["2"] = "Nile Life", ["1"] = "Eugene" })
+        {
+            HeaderFormat = "IMAGE",
+            HeaderMediaId = "media-77",
+        });
+
+        Assert.True(result.Accepted);
+        Assert.DoesNotContain("parameter_name", handler.Body);
+        Assert.True(handler.Body.IndexOf("Eugene", StringComparison.Ordinal) < handler.Body.IndexOf("Nile Life", StringComparison.Ordinal));
+        Assert.Contains("\"type\":\"header\"", handler.Body);
+        Assert.Contains("\"id\":\"media-77\"", handler.Body);
+    }
+
+    [Fact]
     public async Task SendAsync_TemplateWithQuickReply_IncludesLearnMoreButtonPayload()
     {
         var handler = new CapturingHandler(HttpStatusCode.OK, """{"messages":[{"id":"wamid.template-button"}]}""");

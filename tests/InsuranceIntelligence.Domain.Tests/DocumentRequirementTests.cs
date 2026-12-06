@@ -164,7 +164,7 @@ public sealed class DocumentRequirementTests
     {
         var slots = DocumentChecklistRules.ForProductLine("Motor").Slots;
 
-        Assert.Equal(new[] { "ClaimForm", "PoliceAbstract", "PhotoEvidence", "Invoice", "GarageEstimate", "CustomerId" }, slots.Select(slot => slot.Key));
+        Assert.Equal(new[] { "ClaimForm", "PoliceAbstract", "PhotoEvidence", "Invoice", "GarageEstimate", "CustomerId", "VehicleLogbook" }, slots.Select(slot => slot.Key));
         Assert.Equal(DocumentKind.Evidence, slots.Single(slot => slot.Key == "PhotoEvidence").Kind);
         Assert.Equal("Police abstract", slots.Single(slot => slot.Key == "PoliceAbstract").Label);
     }

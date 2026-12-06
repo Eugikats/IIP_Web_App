@@ -57,8 +57,9 @@ export function listDocumentTypes(role: string) {
   return call<DocumentTypeDefinition[]>(role, `${apiBaseUrl}/api/v1/document-types`, {}, "The document type catalog could not be loaded.");
 }
 
-export function listDocumentUploadOptions(role: string) {
-  return call<DocumentTypeUploadOption[]>(role, `${apiBaseUrl}/api/v1/document-types/upload-options`, {}, "The document type choices could not be loaded.");
+export function listDocumentUploadOptions(role: string, caseId?: string) {
+  const query = caseId ? `?caseId=${encodeURIComponent(caseId)}` : "";
+  return call<DocumentTypeUploadOption[]>(role, `${apiBaseUrl}/api/v1/document-types/upload-options${query}`, {}, "The document type choices could not be loaded.");
 }
 
 export function seedDefaultDocumentTypes(role: string) {

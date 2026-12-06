@@ -9,5 +9,6 @@ public enum DocumentType
     MedicalReport,
     PhotoEvidence,
     CustomerId,
-    GarageEstimate
+    GarageEstimate,
+    VehicleLogbook
 }

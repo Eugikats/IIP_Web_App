@@ -66,6 +66,10 @@ public sealed class GuardedWhatsAppOutboundProvider(
     public Task<bool> ShowTypingAsync(string businessPhoneNumberId, string inboundProviderMessageId, CancellationToken cancellationToken = default) =>
         inner.ShowTypingAsync(businessPhoneNumberId, inboundProviderMessageId, cancellationToken);
 
+    public Task<(bool Ok, string? MediaId, string? SafeError)> UploadMediaAsync(
+        string businessPhoneNumberId, byte[] content, string contentType, string fileName, CancellationToken cancellationToken = default) =>
+        inner.UploadMediaAsync(businessPhoneNumberId, content, contentType, fileName, cancellationToken);
+
     public async Task<WhatsAppProviderSendResult> SendAsync(WhatsAppProviderSendRequest request, CancellationToken cancellationToken = default)
     {
         var verdict = OutboundMessageGuard.Check(request.CustomerSafeBody);

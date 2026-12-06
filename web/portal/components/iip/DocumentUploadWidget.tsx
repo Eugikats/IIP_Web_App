@@ -49,7 +49,7 @@ export function DocumentUploadWidget({ caseId, role, onUploaded }: DocumentUploa
 
   useEffect(() => {
     let active = true;
-    void listDocumentUploadOptions(role).then((result) => {
+    void listDocumentUploadOptions(role, caseId).then((result) => {
       if (!active) return;
       if (result.ok) {
         setDocumentTypeOptions(result.value);
@@ -63,7 +63,7 @@ export function DocumentUploadWidget({ caseId, role, onUploaded }: DocumentUploa
     return () => {
       active = false;
     };
-  }, [role]);
+  }, [role, caseId]);
 
   async function handleFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) {

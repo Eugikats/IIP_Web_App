@@ -21,7 +21,18 @@ public sealed record TemplateSendRequest(
 /// <summary>What happened to a template send. A blocked send says why in words a person can act on, and nothing was sent.</summary>
 public sealed record TemplateSendResult(bool Sent, string State, string? Reason, Guid? MessageId, string? Text)
 {
-    public static TemplateSendResult Blocked(string reason) => new(false, "Blocked", reason, null, null);
+    /// <summary>Why a blocked send did not go, as a stable word a caller can act on (a campaign pauses for some and
+    /// skips a person for others), while <see cref="Reason"/> stays the sentence a person reads.</summary>
+    public string? Code { get; init; }
+
+    public static TemplateSendResult Blocked(string reason, string? code = null) => new(false, "Blocked", reason, null, null) { Code = code };
+
+    public const string CodeOutsideHours = "outside_hours";
+    public const string CodeNotConnected = "not_connected";
+    public const string CodeNotSendable = "not_sendable";
+    public const string CodeConsentWithdrawn = "consent_withdrawn";
+    public const string CodeNoNumber = "no_number";
+    public const string CodeRender = "render";
 }
 
 /// <summary>
@@ -37,7 +48,8 @@ public sealed class TemplateMessageService(
     IWhatsAppMessageRepository messages,
     IWhatsAppOutboundProvider outbound,
     IConsentRepository? consentRepository = null,
-    TimeProvider? clock = null)
+    TimeProvider? clock = null,
+    TemplateMediaCache? mediaCache = null)
 {
     private DateTimeOffset Now => (clock ?? TimeProvider.System).GetUtcNow();
 
@@ -46,7 +58,7 @@ public sealed class TemplateMessageService(
         var waId = Digits(request.RecipientWaId);
         if (waId.Length < 9)
         {
-            return TemplateSendResult.Blocked("There is no usable phone number on record.");
+            return TemplateSendResult.Blocked("There is no usable phone number on record.", TemplateSendResult.CodeNoNumber);
         }
 
         var template = await catalogue.FindSendableAsync(scope, request.TemplateName, request.Language, cancellationToken);
@@ -56,7 +68,7 @@ public sealed class TemplateMessageService(
                 ?? await catalogue.GetAsync(scope, request.TemplateName, DefaultTemplates.Language, cancellationToken);
             return TemplateSendResult.Blocked(known is null
                 ? $"There is no template called {request.TemplateName}."
-                : $"The template {known.Name} has not been approved by WhatsApp yet (it is {Describe(known.Status)}).");
+                : $"The template {known.Name} has not been approved by WhatsApp yet (it is {Describe(known.Status)}).", TemplateSendResult.CodeNotSendable);
         }
 
         if (consentRepository is not null)
@@ -64,13 +76,13 @@ public sealed class TemplateMessageService(
             var current = await consentRepository.GetCurrentAsync(scope, waId, ConsentPurposes.WhatsApp, cancellationToken);
             if (current is not null && !ConsentEnforcementGuard.IsPermitted(current))
             {
-                return TemplateSendResult.Blocked("This person withdrew consent to be messaged on WhatsApp.");
+                return TemplateSendResult.Blocked("This person withdrew consent to be messaged on WhatsApp.", TemplateSendResult.CodeConsentWithdrawn);
             }
         }
 
         if (template.Category == TemplateCategory.Marketing && !OutreachService.WithinSendingHours(Now))
         {
-            return TemplateSendResult.Blocked("Outside sending hours: marketing messages go out between 07:00 and 20:00 East Africa time.");
+            return TemplateSendResult.Blocked("Outside sending hours: marketing messages go out between 07:00 and 20:00 East Africa time.", TemplateSendResult.CodeOutsideHours);
         }
 
         string text;
@@ -80,7 +92,7 @@ public sealed class TemplateMessageService(
         }
         catch (TemplateRenderException failure)
         {
-            return TemplateSendResult.Blocked(failure.Message);
+            return TemplateSendResult.Blocked(failure.Message, TemplateSendResult.CodeRender);
         }
 
         var existing = await messages.FindByIdempotencyKeyAsync(scope, request.IdempotencyKey, cancellationToken);
@@ -93,12 +105,26 @@ public sealed class TemplateMessageService(
         var configuration = await channelConfiguration.GetAsync(scope, cancellationToken);
         if (configuration is null || string.IsNullOrWhiteSpace(configuration.PhoneNumberId))
         {
-            return TemplateSendResult.Blocked("WhatsApp is not connected for this workspace.");
+            return TemplateSendResult.Blocked("WhatsApp is not connected for this workspace.", TemplateSendResult.CodeNotConnected);
         }
 
         if (!outbound.IsConfigured)
         {
-            return TemplateSendResult.Blocked("WhatsApp outbound is not configured.");
+            return TemplateSendResult.Blocked("WhatsApp outbound is not configured.", TemplateSendResult.CodeNotConnected);
+        }
+
+        // A template with a picture in its header carries that picture on every message. WhatsApp keeps an uploaded
+        // picture for 30 days, so it is uploaded once per sending number and the id is reused.
+        string? headerMediaId = null;
+        if (template.HasImageHeader)
+        {
+            var uploaded = await HeaderMediaAsync(scope, template, configuration.PhoneNumberId, cancellationToken);
+            if (uploaded.Error is not null)
+            {
+                return TemplateSendResult.Blocked(uploaded.Error);
+            }
+
+            headerMediaId = uploaded.MediaId;
         }
 
         var now = Now;
@@ -136,7 +162,11 @@ public sealed class TemplateMessageService(
                 .ToDictionary(pair => pair.Key, pair => pair.Value);
             var provider = await outbound.SendAsync(
                 new WhatsAppProviderSendRequest(
-                    pending.BusinessPhoneNumberId, waId, text, template.Name, template.Language, null, request.IdempotencyKey, parameters),
+                    pending.BusinessPhoneNumberId, waId, text, template.Name, TemplateCatalogService.MetaLanguage(template.Language), null, request.IdempotencyKey, parameters)
+                {
+                    HeaderFormat = template.HasImageHeader ? "IMAGE" : null,
+                    HeaderMediaId = headerMediaId,
+                },
                 cancellationToken);
             result = pending with
             {
@@ -166,6 +196,32 @@ public sealed class TemplateMessageService(
             : new TemplateSendResult(true, result.DeliveryState.ToString(), null, result.MessageId, text);
     }
 
+    private async Task<(string? MediaId, string? Error)> HeaderMediaAsync(
+        TenantScope scope, MessageTemplate template, string phoneNumberId, CancellationToken cancellationToken)
+    {
+        var cacheKey = $"{phoneNumberId}:{template.HeaderAssetId}";
+        if (mediaCache?.TryGet(cacheKey, Now) is { } cached)
+        {
+            return (cached, null);
+        }
+
+        var asset = await catalogue.GetAssetAsync(scope, template.HeaderAssetId ?? string.Empty, cancellationToken);
+        if (asset is null)
+        {
+            return (null, $"The header picture of {template.Name} is missing. Add it again on the template.");
+        }
+
+        var upload = await outbound.UploadMediaAsync(
+            phoneNumberId, asset.Bytes, asset.ContentType, asset.ContentType == "image/png" ? "header.png" : "header.jpg", cancellationToken);
+        if (!upload.Ok || upload.MediaId is null)
+        {
+            return (null, upload.SafeError ?? "WhatsApp did not accept the header picture.");
+        }
+
+        mediaCache?.Set(cacheKey, upload.MediaId, Now.AddDays(20));
+        return (upload.MediaId, null);
+    }
+
     private static string Describe(TemplateStatus status) => status switch
     {
         TemplateStatus.Draft => "still a draft",
@@ -176,4 +232,16 @@ public sealed class TemplateMessageService(
     };
 
     private static string Digits(string value) => new(value.Where(char.IsDigit).ToArray());
+}
+
+/// <summary>Remembers the id WhatsApp gave an uploaded header picture, so a campaign uploads it once rather than for every
+/// recipient. An id is good for 30 days; it is kept for 20.</summary>
+public sealed class TemplateMediaCache
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string MediaId, DateTimeOffset Expires)> entries = new();
+
+    public string? TryGet(string key, DateTimeOffset now) =>
+        entries.TryGetValue(key, out var entry) && entry.Expires > now ? entry.MediaId : null;
+
+    public void Set(string key, string mediaId, DateTimeOffset expires) => entries[key] = (mediaId, expires);
 }

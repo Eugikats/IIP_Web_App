@@ -22,7 +22,18 @@ export type MessageTemplate = {
   isEditable: boolean;
   isStandardDraft: boolean;
   problems: string[];
+  canPublish: boolean;
+  headerFormat: "None" | "Text" | "Image";
+  headerText: string | null;
+  headerAssetId: string | null;
+  footer: string | null;
+  linkButtons: TemplateLinkButton[];
+  examples: string[];
+  providerTemplateId: string | null;
+  submittedAt: string | null;
 };
+
+export type TemplateLinkButton = { kind: "Url" | "Phone"; label: string; value: string };
 
 export type TemplateEdit = {
   category: TemplateCategory;
@@ -30,6 +41,12 @@ export type TemplateEdit = {
   body: string;
   parameters: string[];
   buttons: string[];
+  headerFormat: "None" | "Text" | "Image";
+  headerText: string;
+  headerAssetId: string | null;
+  footer: string;
+  linkButtons: TemplateLinkButton[];
+  examples: string[];
 };
 
 export type TemplateResult<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -91,6 +108,77 @@ export async function decideTemplate(
   }
 }
 
+export async function syncTemplates(role: string) {
+  try {
+    const response = await fetch(`${apiBaseUrl}/api/v1/templates/sync`, { method: "POST", headers: base(role) });
+    return response.ok
+      ? ({ ok: true, value: (await response.json()) as { ok: boolean; updated: number; imported: number; skipped: number; message: string | null } } as const)
+      : failure(response, "WhatsApp could not be asked just now.");
+  } catch {
+    return NETWORK;
+  }
+}
+
+export async function deleteTemplate(role: string, template: Pick<MessageTemplate, "name" | "language">) {
+  try {
+    const response = await fetch(path(template), { method: "DELETE", headers: base(role) });
+    return response.ok ? ({ ok: true, value: true } as const) : failure(response, "The template could not be removed.");
+  } catch {
+    return NETWORK;
+  }
+}
+
+export async function uploadHeaderImage(role: string, file: File) {
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    const response = await fetch(`${apiBaseUrl}/api/v1/templates/header-image`, { method: "POST", headers: scopedHeaders(role, ""), body: form });
+    return response.ok ? ({ ok: true, value: ((await response.json()) as { assetId: string }).assetId } as const) : failure(response, "The picture could not be added.");
+  } catch {
+    return NETWORK;
+  }
+}
+
+/** The picture is behind sign-in, so it is fetched with the person's headers and shown from a local object address. */
+export async function loadHeaderImage(role: string, assetId: string): Promise<string | null> {
+  try {
+    const response = await fetch(`${apiBaseUrl}/api/v1/templates/header-image/${encodeURIComponent(assetId)}`, { headers: scopedHeaders(role, "") });
+    return response.ok ? URL.createObjectURL(await response.blob()) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const EMPTY_EDIT: TemplateEdit = {
+  category: "Marketing",
+  purpose: "",
+  body: "",
+  parameters: [],
+  buttons: [],
+  headerFormat: "None",
+  headerText: "",
+  headerAssetId: null,
+  footer: "",
+  linkButtons: [],
+  examples: [],
+};
+
+export function editOf(template: MessageTemplate): TemplateEdit {
+  return {
+    category: template.category,
+    purpose: template.purpose,
+    body: template.body,
+    parameters: template.parameters,
+    buttons: template.buttons,
+    headerFormat: template.headerFormat ?? "None",
+    headerText: template.headerText ?? "",
+    headerAssetId: template.headerAssetId,
+    footer: template.footer ?? "",
+    linkButtons: template.linkButtons ?? [],
+    examples: template.examples ?? [],
+  };
+}
+
 export async function importTemplates(role: string, templates: unknown[]) {
   try {
     const response = await fetch(`${apiBaseUrl}/api/v1/templates/import`, { method: "POST", headers: base(role), body: JSON.stringify({ templates }) });
@@ -119,9 +207,12 @@ const EXAMPLES: Record<string, string> = {
   code: "482913",
 };
 
-export function previewOf(template: Pick<MessageTemplate, "body" | "parameters">): string {
-  return template.body.replace(/\{\{(\d+)\}\}/g, (_, number: string) => {
-    const name = template.parameters[Number(number) - 1] ?? "";
+export function previewOf(template: Pick<MessageTemplate, "body" | "parameters"> & { examples?: string[] }, text: string = template.body): string {
+  return text.replace(/\{\{(\d+)\}\}/g, (_, number: string) => {
+    const index = Number(number) - 1;
+    const given = template.examples?.[index]?.trim();
+    if (given) return given;
+    const name = template.parameters[index] ?? "";
     return EXAMPLES[name] ?? `[${name || number}]`;
   });
 }

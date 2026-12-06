@@ -117,7 +117,14 @@ public sealed record WhatsAppProviderSendRequest(
     string? ReplyToProviderMessageId,
     string IdempotencyKey,
     IReadOnlyDictionary<string, string>? TemplateParameters = null,
-    string? TemplateButtonPayload = null);
+    string? TemplateButtonPayload = null)
+{
+    /// <summary>For a template with a picture, video or document in its header: "IMAGE", "VIDEO" or "DOCUMENT".</summary>
+    public string? HeaderFormat { get; init; }
+
+    /// <summary>WhatsApp's id for the header media already uploaded for the sending number.</summary>
+    public string? HeaderMediaId { get; init; }
+}
 
 public sealed record WhatsAppProviderSendResult(
     bool Accepted,

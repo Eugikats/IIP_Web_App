@@ -18,6 +18,7 @@ public static class BuiltInDocumentWording
             DocumentType.MedicalReport => "Medical report",
             DocumentType.CustomerId => "Customer identification",
             DocumentType.GarageEstimate => "Garage estimate",
+            DocumentType.VehicleLogbook => "Vehicle logbook",
             _ => "Supporting document"
         };
 
@@ -31,6 +32,7 @@ public static class BuiltInDocumentWording
             DocumentType.MedicalReport => "A doctor's account of the injury or treatment.",
             DocumentType.CustomerId => "Confirms the claim is yours.",
             DocumentType.GarageEstimate => "A garage's estimate to repair the vehicle.",
+            DocumentType.VehicleLogbook => "Shows who owns the vehicle and its registration.",
             _ => "A document that supports your claim."
         };
 }
@@ -74,7 +76,7 @@ public static class DocumentChecklistRules
         {
             return new DocumentChecklistRuleSet(
                 [DocumentType.ClaimForm, DocumentType.PoliceAbstract, DocumentType.PhotoEvidence],
-                [DocumentType.Invoice, DocumentType.GarageEstimate, DocumentType.CustomerId]);
+                [DocumentType.Invoice, DocumentType.GarageEstimate, DocumentType.CustomerId, DocumentType.VehicleLogbook]);
         }
 
         if (string.Equals(productLine, "Medical", StringComparison.OrdinalIgnoreCase))
