@@ -69,6 +69,13 @@ and the customer only receives the "we are checking it" holding reply, whatever 
 chooses. Autopilot still covers only grounded general answers that pass the server gate; claim
 decisions and customer-specific statements stay with staff.
 
+**SMS check skipped for testing (2026-12-11).** `INSURANCEINTELLIGENCE_DEMO_SKIP_CLAIM_IDENTITY=true`
+is set on the API at the owner's request, because SMS is `Disabled` here and a policyholder could
+not get past the code step on WhatsApp. It applies only under the `Demo` runtime profile, and while
+it is on every WhatsApp number counts as verified, so anyone holding a policyholder's number can
+discuss that person's cover and claims. Use test data only, and remove the setting when testing ends
+or when an SMS provider is connected.
+
 **Search index note.** IIP does not create its AI Search index. On a new search service, create
 `insuranceintelligence-knowledge` before anything is indexed, or every knowledge document stays
 unindexed with no error shown. The fields are the ones `AzureAiSearchKnowledgeIndexProvider.IndexAsync`
