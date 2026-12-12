@@ -265,6 +265,8 @@ export function requestApproval(id: string, evidence?: string) {
   };
   put("/api/v1/approvals", [approval, ...(get("/api/v1/approvals") ?? [])]);
   addEvent(id, "approval.created", "Sent for approval.");
-  note(`${ref(id)}: sent for approval. The claim still says ${STATUS[c.status]}.`);
+  // Decided for the twin on 2026-12-12: asking for approval moves the claim. The product does not do this yet.
+  if (["New", "Assigned", "InReview", "MissingDocuments", "ReadyForReview"].includes(c.status)) setStatus(id, "PendingApproval", "Sent for approval.");
+  else note(`${ref(id)}: sent for approval. The claim still says ${STATUS[c.status]}.`);
   return approval;
 }

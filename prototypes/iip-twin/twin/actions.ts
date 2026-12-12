@@ -31,6 +31,11 @@ function decide(r: Request_) {
   patch("/api/v1/approvals", (list) => list.map((a: any) => (a.approvalId === approvalId ? changed : a)));
   d.addEvent(approval.caseId, "approval.decided", `Approval step ${status.toLowerCase()}.`);
   note(`${d.ref(approval.caseId)}: approval ${status.toLowerCase()}.`);
+  // A claim waiting for this decision must not be left waiting once it is made.
+  if (d.claim(approval.caseId)?.status === "PendingApproval") {
+    if (status === "Rejected") d.setStatus(approval.caseId, "InReview", "The approver sent it back to the officer.");
+    if (status === "Escalated") d.setStatus(approval.caseId, "Escalated", "The approver escalated it.");
+  }
   return ok(changed);
 }
 

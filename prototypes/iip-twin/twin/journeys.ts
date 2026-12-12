@@ -1,7 +1,8 @@
 // The processes as the twin runs them. Change behaviour here (and in domain.ts) when the owner decides how a
 // step should work, then carry the same change into the product.
 export type Who = "Customer" | "Automation" | "Claims officer" | "Approver" | "Supervisor" | "Sales officer" | "Underwriter" | "Nobody yet";
-export type Step = { key: string; title: string; who: Who; where: string; then: string; gap?: string };
+// gap: the product has this problem and so does the twin. changed: decided and done in the twin, not in the product yet.
+export type Step = { key: string; title: string; who: Who; where: string; then: string; gap?: string; changed?: string };
 export type Journey = { key: "claim" | "policy"; title: string; starts: string; ends: string; steps: Step[] };
 
 export const journeys: Journey[] = [
@@ -14,8 +15,8 @@ export const journeys: Journey[] = [
       { key: "consent", title: "Customer agrees to the privacy notice", who: "Customer", where: "WhatsApp", then: "Automation asks what happened." },
       { key: "details", title: "Customer gives the type, date, place and a short account", who: "Customer", where: "WhatsApp", then: "The claim is created and appears in Claims." },
       { key: "documents", title: "Customer sends the documents this product requires", who: "Customer", where: "WhatsApp", then: "Status is Waiting on documents until all are in, then Ready for review." },
-      { key: "review", title: "Officer checks the documents and sends for approval", who: "Claims officer", where: "Claims, open the claim", then: "The claim goes into the approvals queue.", gap: "Asking for approval does not change the claim's status. It still says Ready for review, so nobody can tell from the claim that it is waiting for someone." },
-      { key: "approval", title: "Approver decides the step", who: "Approver", where: "Review and approvals", then: "Approved steps still have to be executed.", gap: "Rejecting or escalating here changes the approval only. The claim does not move back to the officer." },
+      { key: "review", title: "Officer checks the documents and sends for approval", who: "Claims officer", where: "Claims, open the claim", then: "Status is Awaiting approval, and the claim goes into the approvals queue.", changed: "Asking for approval moves the claim to Awaiting approval. In the product it still says Ready for review." },
+      { key: "approval", title: "Approver decides the step", who: "Approver", where: "Review and approvals", then: "Approved steps still have to be executed. Rejected goes back to Under review, escalated becomes Escalated.", changed: "Rejecting or escalating moves the claim. In the product only the approval changes." },
       { key: "execute", title: "Approved step is executed", who: "Approver", where: "Review and approvals", then: "Status is Approved, ready for export." },
       { key: "resolve", title: "Settlement or closure is recorded", who: "Supervisor", where: "Claims, open the claim, Record claim resolution", then: "The customer is told. The claim ends.", gap: "Record claim resolution is offered on any open claim, but it is refused unless the claim is ready for export or escalated." },
       { key: "messages", title: "Officer writes to the customer", who: "Claims officer", where: "Claims, open the claim, Draft customer update", then: "Draft, approve, then send.", gap: "Drafts go by email even when the customer came in on WhatsApp, and a customer with no email address cannot be sent one." },

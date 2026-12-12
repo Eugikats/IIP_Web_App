@@ -112,7 +112,7 @@ function ProcessMap({ close }: { close: () => void }) {
   let at = which === "claim" && chosen ? STEP_FOR[chosen.status] : "";
   const approval = (db["/api/v1/approvals"]?.b ?? []).find((a: any) => a.caseId === claimId);
   // Asking for approval leaves the status as it was, so the queue says where the claim is.
-  if (approval && ["documents", "review"].includes(at ?? "")) at = approval.status === "Pending" ? "approval" : ["Approved", "Overridden"].includes(approval.status) && !approval.executedAt ? "execute" : at;
+  if (approval && ["documents", "review", "approval"].includes(at ?? "")) at = approval.status === "Pending" ? "approval" : ["Approved", "Overridden"].includes(approval.status) && !approval.executedAt ? "execute" : at;
   const index = journey.steps.findIndex((s) => s.key === at);
 
   return (
@@ -137,9 +137,10 @@ function ProcessMap({ close }: { close: () => void }) {
             )}
             <ol className="tw-steps">
               {journey.steps.map((s, i) => (
-                <li key={s.key} data-state={s.key === at ? "now" : at === "done" && !s.gap ? "past" : index > i ? "past" : "ahead"}>
+                <li key={s.key} data-state={s.key === at ? "now" : at === "done" && s.who !== "Nobody yet" ? "past" : index > i ? "past" : "ahead"}>
                   <div className="tw-step-head"><strong>{s.title}</strong><span className="tw-pill">{s.who}</span>{s.key === at && <span className="tw-pill tw-now">This claim is here</span>}</div>
                   <p>{s.where}. {s.then}</p>
+                  {s.changed && <p className="tw-changed"><i />Changed in the twin: {s.changed}</p>}
                   {s.gap && <p className="tw-gap"><i />Gap: {s.gap}</p>}
                 </li>
               ))}

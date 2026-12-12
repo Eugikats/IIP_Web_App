@@ -25,6 +25,7 @@ An action that is not simulated yet says so on screen and is listed under "Proce
 ```
 node prototypes/iip-twin/build.mjs
 node prototypes/iip-twin/tools/journey.mjs <screenshot folder>    # a claim and a policy enquiry, end to end
+node prototypes/iip-twin/tools/approval.mjs                       # where a claim goes on each approval decision
 node prototypes/iip-twin/tools/sandbox.mjs <screenshot folder>    # inside a locked-down frame
 node prototypes/iip-twin/tools/assistant.mjs <screenshot folder>  # assistant calls, with a stand-in for Claude
 ```
@@ -38,12 +39,20 @@ node prototypes/iip-twin/tools/assistant.mjs <screenshot folder>  # assistant ca
    `overrides/` at the same path as in `web/portal`.
 2. Once approved, make the same change in the product, then remove the override.
 
+## Decided and changed in the twin, not yet in the product
+
+- 2026-12-12: asking for approval moves an open claim to "Awaiting approval", also when documents are still
+  missing. An escalated or already approved claim keeps its status.
+- 2026-12-12: rejecting that approval returns the claim to "Under review"; escalating it makes the claim
+  "Escalated". This follows from the change above, so a claim is never left waiting after the decision.
+
+Carrying these into the product needs new transitions in `ClaimStatusTransitions.cs`: into "Awaiting approval"
+from "Received", "Assigned" and "Waiting on documents", and from "Awaiting approval" back to "Under review".
+
 ## Gaps in the product that the twin reproduces
 
 Found while building it, checked against the source on 2026-12-12:
 
-- Asking for approval does not change the claim's status, so the claim still reads "Ready for review".
-- Rejecting or escalating an approval changes the approval only; the claim does not move.
 - "Record claim resolution" is offered on any open claim but accepted only from "Approved, ready for export" or
   "Escalated".
 - Staff message drafts go by email even when the customer came in on WhatsApp, and cannot be sent without an
