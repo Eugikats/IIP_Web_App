@@ -7,6 +7,8 @@ import * as claim from "./claim";
 import { edited, fill, wording } from "./messages";
 import * as pricing from "./pricing";
 import * as quotes from "./quotes";
+import { callBackFor, callBacks } from "./officer";
+import { stillNeeded } from "./form";
 
 export type Item = {
   id: string;
@@ -60,6 +62,10 @@ export function items(): Item[] {
   const path = (id: string) => `/app/claims/${id}`;
   const perPerson = "Words in {braces} are filled in for each person. Saved wording is used next time too.";
   const statusNote = (status: string) => ({ id: d.statusKey(status), text: d.statusText(status), label: "The customer is told", hint: "Standard wording for this step: saving it changes it for every claim." });
+  const callStatus = (ref: string) => {
+    const task = callBackFor(ref);
+    return !task ? "No officer pinged yet." : task.doneAt ? `${task.officer} has called.` : task.takenAt ? `${task.officer} is on it.` : `${task.officer} was pinged on WhatsApp and has not taken it yet.`;
+  };
   const about = (c: any) => `${c.customerName}, ${String(c.productLine).toLowerCase()} claim ${d.ref(c.claimId)}`;
 
   for (const c of at(5)) {
@@ -68,7 +74,7 @@ export function items(): Item[] {
   }
   for (const c of at(4)) {
     const s = claim.settlement(c.claimId);
-    if (s.disputedAt) { out.push({ id: `dispute:${c.claimId}:${s.disputedAt}`, group: "check", kind: "Offer refused", title: `Call ${c.customerName}: the offer was not accepted`, why: [about(c)], path: path(c.claimId) }); continue; }
+    if (s.disputedAt) { out.push({ id: `dispute:${c.claimId}:${s.disputedAt}`, group: "check", kind: "Offer refused", title: `Call ${c.customerName}: the offer was not accepted`, why: [about(c), callStatus(c.claimId)], path: path(c.claimId) }); continue; }
     if (s.offerSentAt) continue;
     const a = claim.assessed(c.claimId);
     const net = a ? a.gross - claim.excessOf(a.gross, c.productLine) : 0;
@@ -87,9 +93,9 @@ export function items(): Item[] {
     title: `Remind ${waiting.length} customer${waiting.length === 1 ? "" : "s"} about missing documents`,
     why: [`${waiting.length} claim${waiting.length === 1 ? " is" : "s are"} stopped until documents arrive.`, "Each message names that customer's own missing documents."],
     people: waiting.map((c) => c.customerName),
-    message: { id: "bulk:remind", text: "Hello {name}, to continue your claim {claim} we still need: {documents}. You can send a photo of each here.", hint: perPerson },
+    message: { id: "bulk:remind", text: "Hello {name}, to continue your claim {claim} we still need: {documents}. Send documents as photos here.", hint: perPerson },
     primary: "Send on WhatsApp",
-    run: (text) => waiting.forEach((c) => claim.remind(c.claimId, edited(claim.reminderKey(c.claimId)) ? wording(claim.reminderKey(c.claimId), "") : fill(text, { name: first(c.customerName), claim: d.ref(c.claimId), documents: d.missingDocuments(c.claimId).map((m) => m.label).join(", ") }))),
+    run: (text) => waiting.forEach((c) => claim.remind(c.claimId, edited(claim.reminderKey(c.claimId)) ? wording(claim.reminderKey(c.claimId), "") : fill(text, { name: first(c.customerName), claim: d.ref(c.claimId), documents: stillNeeded(c.claimId) }))),
   });
 
   const late = open.filter((c) => c.slaStatus === "Breached" && d.claim(c.claimId)?.customerPhone);
@@ -148,6 +154,10 @@ export function items(): Item[] {
 
   for (const c of open.filter((c) => c.riskLevel === "High").slice(0, 2)) {
     out.push({ id: `risk:${c.claimId}`, group: "check", kind: "Check before approving", title: `Look closely at ${c.customerName}'s claim`, why: [`${d.ref(c.claimId)} is marked high risk. This is not a finding of fraud.`], path: path(c.claimId) });
+  }
+
+  for (const task of callBacks().filter((t) => t.kind === "declined" && !t.doneAt)) {
+    out.push({ id: `callback:${task.id}`, group: "check", kind: "Call back", title: `Call ${task.customer}: cover was declined`, why: [callStatus(task.ref), task.phone], path: "/app/quotes" });
   }
 
   const dismissed = (extra.dismissed ?? {}) as Record<string, string>;

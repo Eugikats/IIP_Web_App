@@ -1,4 +1,5 @@
 // The portal's actions the twin understands, one line each: method, path, what it does.
+import * as form from "./flow/form";
 import type { Reply, Request_ } from "./backend";
 import { db, extra, note, now, patch, put, uid, save } from "./store";
 import * as d from "./domain";
@@ -129,7 +130,7 @@ export const actions: [string, RegExp, (r: Request_) => Reply | null | Promise<R
   ["POST", new RegExp(`^${C}/customer-updates/draft$`), withClaim((id, r) => {
     const c = d.claim(id);
     const reason = r.body.reasonCategory ?? "StatusUpdate";
-    const missing = d.missingDocuments(id).map((m) => m.label).join(", ");
+    const missing = form.stillNeeded(id);
     const text = reason === "MissingDocuments" ? `Dear ${c.customerName}, to continue with claim ${d.ref(id)} we still need: ${missing || "nothing further"}.`
       : reason === "DecisionOutcome" ? `Dear ${c.customerName}, a decision has been recorded on claim ${d.ref(id)}.`
       : `Dear ${c.customerName}, claim ${d.ref(id)} is now ${d.STATUS[c.status].toLowerCase()}.`;
@@ -223,7 +224,7 @@ function queue() {
   if (!extra.seededDrafts) {
     extra.seededDrafts = true;
     d.claimsList().filter((c) => d.claim(c.claimId)?.customerPhone && d.missingDocuments(c.claimId).length).slice(0, 2)
-      .forEach((c) => draft(c.claimId, "MissingDocuments", `Dear ${c.customerName}, to continue with claim ${d.ref(c.claimId)} we still need: ${d.missingDocuments(c.claimId).map((m) => m.label).join(", ")}.`, "WhatsApp"));
+      .forEach((c) => draft(c.claimId, "MissingDocuments", `Dear ${c.customerName}, to continue with claim ${d.ref(c.claimId)} we still need: ${form.stillNeeded(c.claimId)}.`, "WhatsApp"));
     save();
   }
   return Object.keys(db).filter((k) => k.startsWith("/api/v1/cases/") && k.endsWith("/customer-updates")).flatMap((k) => {

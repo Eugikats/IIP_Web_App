@@ -19,6 +19,9 @@ It is a design tool, not part of the product. Nothing here is deployed, and `web
 | Assistant | Claude, through the artifact's `sample` capability. A local copy has no assistant. |
 | Prepared work | Worked out from the records by `twin/flow/assistant.ts`. It runs while the page is open. |
 | Pricing figures | Sample experience (`twin/flow/pricing.ts`); the product holds no premium or payment data. |
+| Officers | Two made-up people (`twin/flow/officer.ts`). Answer as them in the WhatsApp simulator. |
+| Secure claim link | A made-up address. The form opens inside the simulator (`twin/flow/SecureForm.tsx`). |
+| Claim pack | A real zip made in the browser, holding a summary page, the specimen documents and their fingerprints. Saving it on claude.ai needs the artifact's `downloads` capability. |
 | Payments, outside events, push notifications | Not connected. Payments and the rain warning are marked as test or example. |
 
 An action that is not simulated yet says so on screen and is listed under "Activity".
@@ -70,6 +73,15 @@ node prototypes/iip-twin/tools/assistant.mjs <screenshot folder>  # assistant ca
   campaign text is not edited per send.
 - **New claim page** with the stage line, one next step and tabs (`twin/flow/ClaimPage.tsx`).
 - The "SLA attention" filter now lists only late and at-risk claims (a bug in the product today).
+- **An officer is pinged on WhatsApp** when a customer is told a person will call (cover declined, or a settlement
+  offer refused). The officer replies TAKE and DONE; the record shows who has the call. In the product this needs
+  staff phone numbers, a rule for who is pinged, and a Meta-approved template for a message the business starts.
+- **The claim form is a secure link**, not a document the customer prints and sends. It shows what is already on
+  the claim and policy and asks only for the rest, by class of insurance. The product's claimant link
+  (`ClaimLinkPolicy`, 24 hours, single use) takes documents today but has no claim form. The questions in
+  `twin/flow/form.ts` are a first draft and need the insurer's own form before porting.
+- **Download claim pack** sits on the claim's next step. The product offers the pack on its current claim page
+  (`ClaimsPackDownload`).
 
 What the product would need behind these, none of which exists today: stored settlement and application records
 with their own states, a scheduled job that prepares work, a payment provider or finance connection, premium data

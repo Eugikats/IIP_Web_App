@@ -2,7 +2,7 @@ import { fill, wording } from "./flow/messages";
 // What happens to the records when somebody acts. The claim status rules are copied from
 // InsuranceIntelligence.Domain/Cases/ClaimStatusTransitions.cs.
 import { db, extra, note, now, patch, put, uid } from "./store";
-import { specimen, type Person, type PlacedField } from "./specimens";
+import { specimen, type Person, type PlacedField, formSheet } from "./specimens";
 
 const get = (key: string) => db[key]?.b;
 export const claimsList = (): any[] => get("/api/v1/claims") ?? [];
@@ -166,6 +166,8 @@ export function prepare() {
 export function documentSvg(id: string, documentId: string) {
   const d = docsOf(id).find((x) => x.documentId === documentId);
   const c = claim(id);
+  const online = d?.documentType === "ClaimForm" ? (extra.forms as Record<string, { answers: [string, string][] }> | undefined)?.[id] : undefined;
+  if (online) return formSheet(ref(id), [["Name", c.customerName], ["Policy number", c.policyNumber || "Not matched"], ["Date of incident", c.incidentDate], ["What happened", c.incidentDescription], ...online.answers]);
   const placed: PlacedField[] = /photo/i.test(d?.documentType ?? "") ? [] : (d?.fields ?? []).map((f: any) => ({ label: fieldLabel(f.name), value: f.effectiveValue ?? f.extractedValue, box: f.boundingBox }));
   const amount = (d?.fields ?? []).find((f: any) => f.name === "amount")?.effectiveValue;
   return specimen(d?.documentType ?? "Document", { ...personOf(c), amount }, placed);

@@ -3,6 +3,8 @@
 import * as d from "./domain";
 import * as flow from "./flow/claim";
 import * as quotes from "./flow/quotes";
+import * as form from "./flow/form";
+import * as officer from "./flow/officer";
 import { premiumFor, rateOf } from "./flow/pricing";
 import { addLead, updateLead } from "./actions";
 import { claudeSample } from "./claude";
@@ -10,7 +12,7 @@ import { db, extra, note, now, put, refreshScreens, save, uid } from "./store";
 
 export type Message = { from: "customer" | "kato" | "staff" | "email"; text: string; at: string; doc?: { type: string; label: string; claimId?: string; documentId?: string } };
 export type Chat = { phone: string; name: string; messages: Message[]; state: { flow?: "claim" | "buy"; step?: string; data?: Record<string, any>; claimId?: string; leadId?: string } };
-export type Suggestion = { say?: string[]; documents?: { type: string; label: string }[] };
+export type Suggestion = { say?: string[]; documents?: { type: string; label: string }[]; form?: string };
 
 export const chats = () => (extra.chats ??= {}) as Record<string, Chat>;
 
@@ -20,6 +22,7 @@ export function contacts() {
   // Anyone who has been written to can be answered as.
   const written = Object.values(chats()).filter((c) => c.messages.length && !listed.some((l) => l.phone === c.phone)).reverse().slice(0, 15);
   const nameOf = (phone: string) => d.claimsList().find((c) => d.claim(c.claimId)?.customerPhone?.replace(/\s/g, "") === phone)?.customerName ?? known(phone)?.fullName ?? quotes.applications().find((a) => a.phone === phone)?.name ?? "";
+  listed.push(...officer.OFFICERS.map((o) => ({ phone: o.phone, name: `Officer ${o.name}` })));
   return [...listed, ...written.map((c) => ({ phone: c.phone, name: c.name || nameOf(c.phone) }))];
 }
 
@@ -66,6 +69,7 @@ const offered = (phone: string) => d.claimsList().find((c) => {
 const owing = (phone: string) => quotes.applications().find((a) => a.phone === phone && a.stage === "payment");
 
 export function suggestions(chat: Chat): Suggestion {
+  if (officer.officerOn(chat.phone)) return { say: officer.replies(chat.phone) };
   if (offered(chat.phone)) return { say: ["I accept the offer", "I do not accept"] };
   if (owing(chat.phone)) return { say: ["I have paid"] };
   const { flow, step, claimId } = chat.state;
@@ -78,7 +82,7 @@ export function suggestions(chat: Chat): Suggestion {
     if (step === "date") return { say: ["Today", "Yesterday", "Last Saturday"] };
     if (step === "place") return { say: ["Jinja Road, near Nakawa", "Entebbe Road, Kampala"] };
     if (step === "story") return { say: ["A boda hit my front bumper and right headlight while I was parked.", "My windscreen cracked from a stone on the highway."] };
-    if (step === "documents" && claimId) return { documents: d.missingDocuments(claimId).map((m) => ({ type: m.documentType, label: m.label })), say: ["I will send it later", "What is missing?"] };
+    if (step === "documents" && claimId) return { documents: d.missingDocuments(claimId).filter((m) => m.documentType !== "ClaimForm").map((m) => ({ type: m.documentType, label: m.label })), say: ["I will send it later", "What is missing?"], form: form.needsForm(claimId) ? claimId : undefined };
   } else {
     if (step === "need") return { say: ["My car", "My family's medical cover", "My farm"] };
     if (step === "name") return { say: ["Grace Nakato"] };
@@ -101,6 +105,7 @@ export async function receive(phone: string, input: { text?: string; doc?: { typ
 }
 
 async function run(chat: Chat, text: string, doc?: { type: string; label: string }) {
+  if (officer.officerOn(chat.phone)) return reply(chat, officer.answer(chat.phone, text));
   const s = chat.state;
   s.data ??= {};
   const customer = known(chat.phone);
@@ -123,8 +128,8 @@ async function run(chat: Chat, text: string, doc?: { type: string; label: string
     if (want === "status") {
       const mine = s.claimId ? d.claim(s.claimId) : d.claimsList().find((c) => d.claim(c.claimId)?.customerPhone?.replace(/\s/g, "") === chat.phone);
       if (!mine) return reply(chat, "I don't find a claim on this number. Would you like to make one?");
-      const missing = d.missingDocuments(mine.claimId).map((m) => m.label);
-      return reply(chat, `Claim ${d.ref(mine.claimId)} is ${d.STATUS[mine.status].toLowerCase()}.${missing.length ? ` We still need: ${missing.join(", ")}.` : ""}`);
+      const missing = form.stillNeeded(mine.claimId);
+      return reply(chat, `Claim ${d.ref(mine.claimId)} is ${d.STATUS[mine.status].toLowerCase()}.${missing ? ` We still need: ${missing}.` : ""}`);
     }
     if (!want) return reply(chat, `Hello, this is Kato. ${MENU}`);
     s.flow = want as "claim" | "buy";
@@ -184,8 +189,9 @@ async function run(chat: Chat, text: string, doc?: { type: string; label: string
       chat.name = s.data.name;
       s.claimId = id;
       s.step = "documents";
-      const need = d.missingDocuments(id);
-      return reply(chat, `Your claim is registered as ${d.ref(id)}. I now need ${need.length} document${need.length === 1 ? "" : "s"}: ${need.map((m) => m.label).join(", ")}. Send them one at a time.`);
+      const need = d.missingDocuments(id).filter((m) => !(m.documentType === "ClaimForm" && form.needsForm(id))).map((m) => m.label);
+      if (!form.needsForm(id)) return reply(chat, `Your claim is registered as ${d.ref(id)}. I now need: ${need.join(", ")}. Send them one at a time.`);
+      return reply(chat, `Your claim is registered as ${d.ref(id)}. Please fill in the claim form on this secure link: ${form.link(id)} . Your details are already in it, and it works once, for 24 hours.${need.length ? ` Also send me here, one at a time: ${need.join(", ")}.` : ""}`);
     }
     if (s.step === "documents" && s.claimId) {
       if (doc) {
@@ -194,13 +200,15 @@ async function run(chat: Chat, text: string, doc?: { type: string; label: string
         const last = chat.messages[chat.messages.length - 1];
         last.doc = { ...doc, claimId: s.claimId, documentId: record.documentId };
         const need = d.missingDocuments(s.claimId);
-        if (need.length) return reply(chat, `Received: ${doc.label}. Next: ${need[0].label}.`);
+        const next = need.find((m) => !(m.documentType === "ClaimForm" && form.needsForm(s.claimId!)));
+        if (next) return reply(chat, `Received: ${doc.label}. Next: ${next.label}.`);
+        if (need.length) return reply(chat, `Received: ${doc.label}. Last thing: your claim form, on the secure link ${form.link(s.claimId)} .`);
         s.step = undefined;
         return reply(chat, `Received: ${doc.label}. That is everything required. A claims officer will check them and take claim ${d.ref(s.claimId)} forward. I cannot decide a claim myself.`);
       }
-      const need = d.missingDocuments(s.claimId).map((m) => m.label);
-      if (/later|tomorrow/i.test(text)) { s.step = undefined; return reply(chat, `That is fine. Claim ${d.ref(s.claimId)} stays open, waiting for: ${need.join(", ")}.`); }
-      return reply(chat, `Still needed: ${need.join(", ")}. Attach one with the paperclip.`);
+      const need = form.stillNeeded(s.claimId);
+      if (/later|tomorrow/i.test(text)) { s.step = undefined; return reply(chat, `That is fine. Claim ${d.ref(s.claimId)} stays open, waiting for: ${need}.`); }
+      return reply(chat, `Still needed: ${need}. Attach documents with the paperclip.`);
     }
   }
 

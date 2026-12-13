@@ -151,3 +151,11 @@ function issuer(k: string) {
 
 export const specimenBlob = (svg: string) => new Blob([svg], { type: "image/svg+xml" });
 export const specimenUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+/** A claim form as the customer filled it in online. */
+export function formSheet(reference: string, pairs: [string, string][]): string {
+  const short = (v: string) => (v.length > 52 ? `${v.slice(0, 50)}...` : v);
+  const top = 190;
+  const body = pairs.map(([k, v], i) => `${text(56, top + i * 58, k, 13, soft)}${text(56, top + i * 58 + 22, short(v), 17, bold)}${line(top + i * 58 + 34)}`).join("");
+  return sheet("Claim form", `Filled in online, claim ${reference}`, body, Math.max(H, top + pairs.length * 58 + 90));
+}

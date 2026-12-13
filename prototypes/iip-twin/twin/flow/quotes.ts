@@ -1,5 +1,6 @@
 // Buying a policy, from enquiry to issued policy. The product stops at a prospect; these are the missing steps.
 import { fill, wording } from "./messages";
+import { ping } from "./officer";
 import * as d from "../domain";
 import { db, extra, note, now, patch, put, save, uid } from "../store";
 import { money } from "./claim";
@@ -76,9 +77,11 @@ export function accept(a: Application) {
 }
 
 export const declineText = (a: Application) => `Hello ${a.name.split(" ")[0]}, we are not able to offer this cover as it stands. A member of our team will call you to explain and discuss other options.`;
+export const callWhy = (a: Application) => `we could not offer their ${a.line.toLowerCase()} cover`;
 export function declineApplication(a: Application, text = wording(refuseKey(a), declineText(a))) {
   move(a, "declined", "Underwriter declined. The customer was told.");
   d.tellCustomer(a.phone, text);
+  ping({ kind: "declined", ref: a.id, customer: a.name, phone: a.phone, why: callWhy(a) });
 }
 
 export function payPremium(a: Application, how: string) {

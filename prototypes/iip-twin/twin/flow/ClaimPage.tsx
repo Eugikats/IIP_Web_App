@@ -8,6 +8,9 @@ import * as d from "../domain";
 import { specimenUrl } from "../specimens";
 import { db, extra, note, now, save, useActivity } from "../store";
 import * as c from "./claim";
+import CallBack from "./CallBack";
+import * as form from "./form";
+import * as pack from "./pack";
 import { wording } from "./messages";
 import { UpdateMessage } from "./PortalMessages";
 import { date, Draft, Message, Row, Steps, when, words } from "./ui";
@@ -15,13 +18,25 @@ import { date, Draft, Message, Row, Steps, when, words } from "./ui";
 const TABS = ["Overview", "Documents", "Messages", "History"] as const;
 const GROUNDS = ["the policy does not cover this kind of loss", "it happened outside the period of cover", "the documents sent do not support it"];
 
+function PackButton({ id }: { id: string }) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState("");
+  return (
+    <div className="ml-auto text-right">
+      <Button variant="secondary" disabled={busy} onClick={() => { setBusy(true); void pack.download(id).then(setSaid).finally(() => setBusy(false)); }}>Download claim pack</Button>
+      {said && <p role="status" className="m-0 mt-1 text-[12px] text-dls-text-muted">{said}</p>}
+    </div>
+  );
+}
+
 function NextStep({ id }: { id: string }) {
   const claim = d.claim(id);
   const stage = c.stageOf(id);
   const s = c.settlement(id);
   const a = c.assessed(id);
   const suggested = a ? Math.round(a.gross - c.excessOf(a.gross, claim.productLine)) : 0;
-  const [amount, setAmount] = useState(suggested ? suggested.toLocaleString("en-US") : "");
+  const startAt = s.amount ?? suggested;
+  const [amount, setAmount] = useState(startAt ? startAt.toLocaleString("en-US") : "");
   const [ground, setGround] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const value = Number(amount.replace(/[^0-9]/g, ""));
@@ -36,7 +51,7 @@ function NextStep({ id }: { id: string }) {
       <div className="text-[12px] text-dls-text-muted">{stage === 6 ? "Finished" : `Next step · ${who}`}</div>
       <h2 className="m-0 mt-0.5 text-[18px] font-bold text-dls-text-primary">{title}</h2>
       <div className="mt-2 text-[13px] text-dls-text-secondary">{body}</div>
-      {buttons && <div className="mt-4 flex flex-wrap items-center gap-2">{buttons}</div>}
+      <div className="mt-4 flex flex-wrap items-center gap-2">{buttons}<PackButton id={id} /></div>
     </GlassCard>
   );
 
@@ -58,6 +73,11 @@ function NextStep({ id }: { id: string }) {
   if (stage === 1) return card("Claims officer", `Get ${missing.length} missing document${missing.length === 1 ? "" : "s"}`, (
     <>
       <p className="m-0">Still needed: {missing.map((m) => m.label).join(", ")}. The claim moves on by itself once they arrive.</p>
+      {form.needsForm(id) && (
+        <p className="m-0 mt-1">The claim form is filled in on the customer's secure link, not sent as a document.{" "}
+          <button type="button" className="border-0 bg-transparent p-0 text-dls-primary underline dls-focus-outline" onClick={() => window.dispatchEvent(new CustomEvent("tw-form", { detail: id }))}>See what they see</button>
+        </p>
+      )}
       {reminded && <p className="m-0 mt-1">Reminder sent {when(reminded)}.</p>}
       <Message id={c.reminderKey(id)} text={c.reminderText(id)} onEditing={setEditing} />
     </>
@@ -88,7 +108,12 @@ function NextStep({ id }: { id: string }) {
     ), <><Button variant="primary" onClick={() => c.acceptOffer(id, "signed voucher")}>Record signed voucher</Button><Button variant="ghost" disabled={editing} onClick={() => c.sendOffer(id, s.amount!)}>Send again</Button></>);
     return card("Claims officer", s.disputedAt ? "The offer was not accepted" : "Send the settlement offer", (
       <>
-        {s.disputedAt && <p className="m-0 mb-2">Call the customer, then send a new offer.</p>}
+        {s.disputedAt && (
+          <div className="mb-3">
+            <p className="m-0">Call the customer, then send a new offer.</p>
+            <CallBack kind="offer" id={id} customer={claim.customerName} phone={claim.customerPhone} why={c.callWhy(id)} />
+          </div>
+        )}
         <label className="block">Amount offered (UGX)
           <input className="mt-1 block w-48 rounded-dls-control border border-dls-border-input bg-dls-surface px-3 py-2 text-[13px]" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Enter the amount" />
         </label>

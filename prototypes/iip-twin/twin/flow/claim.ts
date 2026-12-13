@@ -4,6 +4,8 @@ import * as d from "../domain";
 import { actions } from "../actions";
 import { db, extra, note, now, patch, save } from "../store";
 import { fill, wording } from "./messages";
+import { ping } from "./officer";
+import * as form from "./form";
 
 export const STAGES = ["Reported", "Documents", "Review", "Approval", "Offer", "Payment", "Completed"] as const;
 
@@ -86,10 +88,12 @@ export function acceptOffer(id: string, how: string) {
   save();
 }
 
+export const callWhy = (id: string) => `they did not accept the offer of ${money(settlement(id).amount ?? 0)} on claim ${d.ref(id)}`;
 export function disputeOffer(id: string) {
   settlement(id).disputedAt = now();
   d.addEvent(id, "settlement.disputed", "Customer did not accept the offer.", "Customer");
   note(`${d.ref(id)}: the customer did not accept the offer.`);
+  ping({ kind: "offer", ref: id, customer: d.claim(id).customerName, phone: d.claim(id).customerPhone, why: callWhy(id) });
   save();
 }
 
@@ -120,14 +124,22 @@ export function decline(id: string, letter: string) {
 export function remind(id: string, text?: string) {
   const c = d.claim(id);
   const missing = d.missingDocuments(id).map((m) => m.label);
-  d.tellCustomer(c.customerPhone, text ?? wording(reminderKey(id), reminderText(id)));
+  let body = text ?? wording(reminderKey(id), reminderText(id));
+  const asksForForm = form.needsForm(id);
+  if (asksForForm && !body.includes(form.link(id))) body += ` Your claim form: ${form.link(id)}`;
+  d.tellCustomer(c.customerPhone, body);
   d.addEvent(id, "customer.reminded", `Asked for: ${missing.join(", ")}.`);
   (extra.reminded ??= {})[id] = now();
   note(`${d.ref(id)}: reminder sent on WhatsApp.`);
   save();
 }
-export const reminderText = (id: string) =>
-  `Hello ${d.claim(id).customerName.split(" ")[0]}, to continue your claim ${d.ref(id)} we still need: ${d.missingDocuments(id).map((m) => m.label).join(", ")}. You can send a photo of each here.`;
+export function reminderText(id: string) {
+  const files = d.missingDocuments(id).filter((m) => !(m.documentType === "ClaimForm" && form.needsForm(id))).map((m) => m.label);
+  const start = `Hello ${d.claim(id).customerName.split(" ")[0]}, to continue your claim ${d.ref(id)} we still need`;
+  if (!form.needsForm(id)) return `${start}: ${files.join(", ")}. You can send a photo of each here.`;
+  const sheet = `Fill in your claim form on this secure link, your details are already in it: ${form.link(id)}`;
+  return files.length ? `${start} your claim form and: ${files.join(", ")}. ${sheet}. Send the rest as photos here.` : `${start} your claim form. ${sheet}`;
+}
 
 export function receiveMissing(id: string) {
   d.missingDocuments(id).forEach((m) => d.addDocument(id, m.documentType, `${m.documentType}.${/photo/i.test(m.documentType) ? "jpg" : "pdf"}`, "WhatsApp"));

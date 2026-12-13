@@ -6,6 +6,8 @@ import { useActivity } from "../store";
 import { money } from "./claim";
 import { LINES, premiumFor, rateOf } from "./pricing";
 import * as q from "./quotes";
+import CallBack from "./CallBack";
+import { pingKey, pingText } from "./officer";
 import { Message, Row, Steps, when } from "./ui";
 
 const LABEL: Record<q.AppStage, string> = { quote: "Quote", documents: "Waiting for documents", underwriting: "Underwriting", payment: "Waiting for premium", issue: "Ready to issue", issued: "Policy issued", declined: "Declined" };
@@ -44,6 +46,7 @@ function Next({ a }: { a: q.Application }) {
       <p className="m-0 mt-2 font-semibold text-dls-text-primary">Recommendation: {q.recommendation(a)}. The underwriter decides.</p>
       <Message id={q.acceptKey(a)} text={q.acceptText(a)} label="If you accept, they are told" onEditing={setEditing} />
       <Message id={q.refuseKey(a)} text={q.declineText(a)} label="If you decline, they are told" onEditing={setEditing} />
+      <Message id={pingKey("declined", a.id)} text={pingText(a.name, a.phone, q.callWhy(a))} label="and an officer is pinged on WhatsApp" onEditing={setEditing} />
       <div className="mt-3 flex flex-wrap gap-2">
         <Button variant="primary" disabled={editing} onClick={() => q.accept(a)}>Accept</Button>
         <Button variant="ghost" disabled={editing} onClick={() => q.declineApplication(a)}>Decline and tell them</Button>
@@ -64,13 +67,22 @@ function Next({ a }: { a: q.Application }) {
     </>
   );
   if (a.stage === "issued") return <p className="m-0">Policy {a.policyNumber} is issued. It is on the customer record, so claims and renewal reminders use it.</p>;
-  return <p className="m-0">Declined. The customer was told a person will call.</p>;
+  return (
+    <>
+      <p className="m-0">Declined. The customer was told a person will call.</p>
+      <CallBack kind="declined" id={a.id} customer={a.name} phone={a.phone} why={q.callWhy(a)} />
+    </>
+  );
 }
+
+let lastChosen = "";
 
 export default function QuotesPage() {
   useActivity();
   const list = q.applications();
-  const [id, setId] = useState("");
+  const [id, choose] = useState(lastChosen);
+  // Opening the phone can redraw the page: keep the record the person was looking at.
+  const setId = (value: string) => { lastChosen = value; choose(value); };
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "+2567", line: "Motor", what: "", value: "" });
   const chosen = list.find((a) => a.id === id) ?? list[0];

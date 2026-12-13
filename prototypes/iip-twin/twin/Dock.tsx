@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import * as d from "./domain";
 import { log, reset, useActivity } from "./store";
 import PopUp from "./flow/PopUp";
+import SecureForm from "./flow/SecureForm";
+import { claimIn } from "./flow/form";
 import { specimen, specimenUrl } from "./specimens";
 import { chatFor, contacts, receive, suggestions, type Chat, type Message } from "./whatsapp";
 import { navigate, useLocation } from "../shims/router";
@@ -30,10 +32,12 @@ function Phone({ close, view }: { close: () => void; view: (v: Viewed) => void }
   const [draft, setDraft] = useState("");
   const [attach, setAttach] = useState(false);
   const [typing, setTyping] = useState(false);
+  const [sheet, setSheet] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const chat = chatFor(phone);
   const next = suggestions(chat);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [chat.messages.length, typing, phone]);
+  useEffect(() => { setSheet(null); }, [phone]);
 
   async function send(input: { text?: string; doc?: { type: string; label: string } }) {
     if (typing) return;
@@ -74,14 +78,16 @@ function Phone({ close, view }: { close: () => void; view: (v: Viewed) => void }
               </button>
             )}
             {m.text && <p>{m.text}</p>}
+            {m.from !== "customer" && claimIn(m.text ?? "") && <button type="button" className="tw-link" onClick={() => setSheet(claimIn(m.text)!)}>Open secure claim form</button>}
             <time>{time(m.at)}</time>
           </div>
         ))}
         {typing && <div className="tw-msg"><p>...</p></div>}
         <div ref={end} />
       </div>
-      {(next.say?.length || next.documents?.length) ? (
+      {(next.say?.length || next.documents?.length || next.form) ? (
         <div className="tw-chips">
+          {next.form && <button type="button" className="tw-doc" onClick={() => setSheet(next.form!)}>Fill in claim form</button>}
           {next.documents?.map((doc) => <button key={doc.type} type="button" className="tw-doc" onClick={() => void send({ doc })}>Send {doc.label}</button>)}
           {next.say?.map((t) => <button key={t} type="button" onClick={() => void send({ text: t })}>{t}</button>)}
         </div>
@@ -97,6 +103,7 @@ function Phone({ close, view }: { close: () => void; view: (v: Viewed) => void }
         <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Message" aria-label="Message" />
         <button type="submit" className="tw-primary" disabled={!draft.trim()}>Send</button>
       </form>
+      {sheet && <SecureForm id={sheet} close={() => setSheet(null)} />}
     </aside>
   );
 }
@@ -124,6 +131,7 @@ export default function Dock() {
   const [map, setMap] = useState(false);
   const [viewed, setViewed] = useState<Viewed | null>(null);
   const [full, setFull] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle("tw-with-phone", phone);
@@ -132,8 +140,10 @@ export default function Dock() {
   useEffect(() => { setMap(false); }, [pathname]);
   useEffect(() => {
     const show = (e: Event) => setViewed((e as CustomEvent<Viewed>).detail);
+    const open = (e: Event) => setPreview((e as CustomEvent<string>).detail);
     window.addEventListener("tw-view", show);
-    return () => window.removeEventListener("tw-view", show);
+    window.addEventListener("tw-form", open);
+    return () => { window.removeEventListener("tw-view", show); window.removeEventListener("tw-form", open); };
   }, []);
   useEffect(() => {
     const open = window.open;
@@ -156,7 +166,12 @@ export default function Dock() {
       </nav>
       {phone && <Phone close={() => setPhone(false)} view={setViewed} />}
       {map && <Activity close={() => setMap(false)} />}
-      <PopUp quiet={phone || map || !!viewed} />
+      <PopUp quiet={phone || map || !!viewed || !!preview} />
+      {preview && (
+        <div className="tw-over" role="dialog" aria-label="What the customer sees">
+          <div className="tw-panel tw-handset"><SecureForm id={preview} close={() => setPreview(null)} /></div>
+        </div>
+      )}
       {viewed && (
         <div className="tw-over tw-viewer" role="dialog" aria-label={viewed.title} onClick={() => { setViewed(null); setFull(false); }}>
           <div onClick={(e) => e.stopPropagation()}>

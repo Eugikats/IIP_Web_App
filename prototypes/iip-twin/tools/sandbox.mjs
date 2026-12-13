@@ -39,6 +39,16 @@ for (const t of ["I want to make a claim", "Yes, I agree", "Accident", "Today", 
   await page.waitForTimeout(800);
 }
 if (!(await phone.locator(".tw-chips .tw-doc").count())) { console.log((await phone.locator(".tw-msg").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").slice(0, 110)).join("\n")); console.log([...problems].slice(0, 8).join("\n")); await browser.close(); server.close(); process.exit(1); }
+// The claim form comes first, on the secure link.
+await phone.locator(".tw-chips").getByRole("button", { name: "Fill in claim form" }).click();
+const sheet = frame.getByRole("dialog", { name: "Claim form on the secure link" });
+for (const field of await sheet.locator("form input:not([type=checkbox]), form textarea").all()) await field.fill("UBA 123X");
+for (const field of await sheet.locator("form select").all()) await field.selectOption("No");
+await sheet.getByRole("checkbox").check();
+await sheet.getByRole("button", { name: "Send claim form" }).click();
+await page.waitForTimeout(900);
+console.log("claim form:", /We have your claim form/.test(await sheet.innerText()) ? "accepted in the frame" : "NOT accepted");
+await sheet.getByRole("button", { name: "Close" }).click();
 await phone.locator(".tw-chips .tw-doc").first().click();
 await page.waitForTimeout(900);
 console.log("kato:", await phone.locator(".tw-msg p").last().innerText());
