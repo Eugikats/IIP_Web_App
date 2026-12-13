@@ -23,6 +23,7 @@ await page.addInitScript(() => {
 await page.goto(twin.url);
 await page.waitForSelector("#portal");
 await page.waitForTimeout(1500);
+await page.evaluate(() => window.__loc.assign("/app/workspace"));
 const box = page.getByPlaceholder(/Ask anything/);
 await box.fill("Which claims are waiting on documents?");
 await box.press("Enter");

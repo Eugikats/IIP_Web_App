@@ -1,41 +1,42 @@
-// The processes as the twin runs them. Change behaviour here (and in domain.ts) when the owner decides how a
-// step should work, then carry the same change into the product.
-export type Who = "Customer" | "Automation" | "Claims officer" | "Approver" | "Supervisor" | "Sales officer" | "Underwriter" | "Nobody yet";
-// gap: the product has this problem and so does the twin. changed: decided and done in the twin, not in the product yet.
-export type Step = { key: string; title: string; who: Who; where: string; then: string; gap?: string; changed?: string };
-export type Journey = { key: "claim" | "policy"; title: string; starts: string; ends: string; steps: Step[] };
+// Every workflow as the twin runs it. Change behaviour in domain.ts and flow/ when the owner decides how a step
+// should work, then carry the same change into the product.
+export type InProduct = "yes" | "partly" | "no";
+export const IN_PRODUCT: Record<InProduct, string> = { yes: "In the product today", partly: "Partly in the product", no: "New: twin only" };
+export type Step = { title: string; who: string; system: string; then: string; path?: string; product: InProduct };
+export type Journey = { key: string; title: string; starts: string; ends: string; steps: Step[] };
 
 export const journeys: Journey[] = [
-  {
-    key: "claim",
-    title: "Making a claim",
-    starts: "A customer says something happened, on WhatsApp.",
-    ends: "The claim is settled or closed and the customer has been told.",
-    steps: [
-      { key: "consent", title: "Customer agrees to the privacy notice", who: "Customer", where: "WhatsApp", then: "Automation asks what happened." },
-      { key: "details", title: "Customer gives the type, date, place and a short account", who: "Customer", where: "WhatsApp", then: "The claim is created and appears in Claims." },
-      { key: "documents", title: "Customer sends the documents this product requires", who: "Customer", where: "WhatsApp", then: "Status is Waiting on documents until all are in, then Ready for review." },
-      { key: "review", title: "Officer checks the documents and sends for approval", who: "Claims officer", where: "Claims, open the claim", then: "Status is Awaiting approval, and the claim goes into the approvals queue.", changed: "Asking for approval moves the claim to Awaiting approval. In the product it still says Ready for review." },
-      { key: "approval", title: "Approver decides the step", who: "Approver", where: "Review and approvals", then: "Approved steps still have to be executed. Rejected goes back to Under review, escalated becomes Escalated.", changed: "Rejecting or escalating moves the claim. In the product only the approval changes." },
-      { key: "execute", title: "Approved step is executed", who: "Approver", where: "Review and approvals", then: "Status is Approved, ready for export." },
-      { key: "resolve", title: "Settlement or closure is recorded", who: "Supervisor", where: "Claims, open the claim, Record claim resolution", then: "The customer is told. The claim ends.", gap: "Record claim resolution is offered on any open claim, but it is refused unless the claim is ready for export or escalated." },
-      { key: "messages", title: "Officer writes to the customer", who: "Claims officer", where: "Claims, open the claim, Draft customer update", then: "Draft, approve, then send.", gap: "Drafts go by email even when the customer came in on WhatsApp, and a customer with no email address cannot be sent one." },
-      { key: "later", title: "Assessor visit, offer, discharge voucher, payment", who: "Nobody yet", where: "Listed on the claim as the product's process", then: "Nothing moves a claim through these.", gap: "The product's eight-stage process is shown on the claim, but the product does not track which stage a claim is at, and the status rules above do not use these stages. A person cannot tell where the money is." },
-    ],
-  },
-  {
-    key: "policy",
-    title: "Buying a policy",
-    starts: "Someone asks about cover, on WhatsApp.",
-    ends: "Today: the person is a prospect waiting for staff. There is no policy issue step.",
-    steps: [
-      { key: "consent", title: "Person agrees to be contacted and to the privacy notice", who: "Customer", where: "WhatsApp", then: "Automation asks about the need." },
-      { key: "need", title: "Person says what they want covered", who: "Customer", where: "WhatsApp", then: "A prospect appears in Acquisition." },
-      { key: "facts", title: "Automation collects name, vehicle and value", who: "Automation", where: "WhatsApp", then: "An indicative premium is given." },
-      { key: "documents", title: "Person sends national ID and logbook", who: "Customer", where: "WhatsApp", then: "Prospect is ready to apply." },
-      { key: "underwriting", title: "Underwriter reads the checks and drafted questions", who: "Underwriter", where: "Underwriting", then: "Advice only. The screen has no accept or decline." , gap: "No screen records the underwriting decision." },
-      { key: "payment", title: "Premium is paid", who: "Nobody yet", where: "No screen", then: "Nothing.", gap: "No premium collection step exists for a new customer." },
-      { key: "issue", title: "Policy is issued and sent to the customer", who: "Nobody yet", where: "No screen", then: "Policies arrive by import from the insurer's own system.", gap: "No screen issues a policy. Decide whether IIP should, or hand over to the insurer's system and confirm back to the customer." },
-    ],
-  },
+  { key: "pricing", title: "Pricing", starts: "A period of premiums and claims has passed.", ends: "New rates are used by every new quote.", steps: [
+    { title: "Gather experience", who: "Automation", system: "Adds up premium, claims paid and policies by class.", then: "Nothing to do.", path: "/app/pricing", product: "no" },
+    { title: "Propose a rate change", who: "Automation", system: "Compares claims to premium against the target and drafts a new rate where it is far off.", then: "The proposal appears in Today and Pricing.", path: "/app/pricing", product: "no" },
+    { title: "Actuary approves", who: "Actuary", system: "Shows the figures behind the proposal.", then: "Approve the rate, change it, or keep the old one.", path: "/app/pricing", product: "no" },
+  ] },
+  { key: "sale", title: "Selling a policy", starts: "Someone asks about cover.", ends: "A policy is issued and on the customer record.", steps: [
+    { title: "Enquiry and consent", who: "Customer", system: "Kato takes consent and the need on WhatsApp and creates a prospect.", then: "Automatic. Staff can also use New enquiry.", path: "/app/quotes", product: "yes" },
+    { title: "Quote", who: "Automation", system: "Works out the premium from the current rate.", then: "Send the quote. The customer replies yes.", path: "/app/quotes", product: "partly" },
+    { title: "Documents", who: "Customer", system: "Receives national ID and logbook on WhatsApp.", then: "Moves on when both arrive.", path: "/app/quotes", product: "partly" },
+    { title: "Underwriting decision", who: "Underwriter", system: "Runs the checks and recommends accept or refer.", then: "Accept or decline. The customer is told.", path: "/app/quotes", product: "partly" },
+    { title: "Premium payment", who: "Customer", system: "Asks for payment and records the reference.", then: "Moves on when payment is confirmed. Needs a payment provider.", path: "/app/quotes", product: "no" },
+    { title: "Policy issued", who: "Claims or sales officer", system: "Prepares the schedule and adds the policy to the customer.", then: "Issue and send.", path: "/app/quotes", product: "no" },
+  ] },
+  { key: "renewal", title: "Keeping the customer", starts: "A policy has an end date.", ends: "Renewed, or recorded as lapsed with a win-back message.", steps: [
+    { title: "Watch end dates", who: "Automation", system: "Finds cover ending in 60 days and the busiest months.", then: "Nothing to do.", path: "/app/pricing", product: "partly" },
+    { title: "Draft the reminders", who: "Automation", system: "Writes one message for the group and lists who gets it.", then: "Approve in Today, or give a standing approval.", path: "/app/today", product: "partly" },
+    { title: "Win back lapsed cover", who: "Automation", system: "Drafts a message to customers whose cover just ended.", then: "Approve in Today.", path: "/app/today", product: "no" },
+    { title: "Warn of outside events", who: "Automation", system: "Matches an event such as heavy rain to the customers exposed. Needs a data feed.", then: "Approve in Today.", path: "/app/today", product: "no" },
+  ] },
+  { key: "claim", title: "Claim to completion", starts: "A customer says something happened.", ends: "Paid or declined, the customer told, and the figures passed to pricing.", steps: [
+    { title: "Reported", who: "Customer", system: "Kato takes consent and the story and creates the claim.", then: "Automatic.", path: "/app/claims", product: "yes" },
+    { title: "Documents", who: "Customer", system: "Lists what this product needs and drafts the reminder.", then: "Moves on when all required documents arrive.", path: "/app/claims", product: "yes" },
+    { title: "Review", who: "Claims officer", system: "Reads the documents, writes the summary and checks cover.", then: "Send for approval.", path: "/app/claims", product: "yes" },
+    { title: "Approval", who: "Approver", system: "Puts evidence and assessed amount in front of the approver.", then: "Approve, send back, or decline with a drafted letter.", path: "/app/work-items", product: "partly" },
+    { title: "Offer", who: "Claims officer", system: "Works out the amount from the documents less the excess.", then: "Send the offer. The customer accepts or signs the voucher.", path: "/app/claims", product: "no" },
+    { title: "Payment", who: "Finance", system: "Prepares the payment request.", then: "Confirm the payment reference. Needs the finance system.", path: "/app/claims", product: "no" },
+    { title: "Completed", who: "Automation", system: "Marks the claim settled, tells the customer, asks for a rating and updates pricing.", then: "Nothing to do.", path: "/app/pricing", product: "partly" },
+  ] },
+  { key: "daily", title: "A working day", starts: "You sign in.", ends: "Everything that needed a person has been decided.", steps: [
+    { title: "Read Today", who: "You", system: "Has already prepared drafts, reminders, offers and recommendations.", then: "Approve, edit, or set aside.", path: "/app/today", product: "no" },
+    { title: "Answer the pop-up", who: "You", system: "Tells you when something new is ready.", then: "Approve, review or leave for later.", path: "/app/today", product: "no" },
+    { title: "Decide the judgement calls", who: "You", system: "Flags high risk and refused offers. It never decides them.", then: "Open the case.", path: "/app/today", product: "no" },
+  ] },
 ];

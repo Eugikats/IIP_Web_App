@@ -1,6 +1,9 @@
 // The customer's side: what Kato says on WhatsApp and what each message does to the records. The order of the
 // steps is the journey in journeys.ts.
 import * as d from "./domain";
+import * as flow from "./flow/claim";
+import * as quotes from "./flow/quotes";
+import { premiumFor, rateOf } from "./flow/pricing";
 import { addLead, updateLead } from "./actions";
 import { claudeSample } from "./claude";
 import { db, extra, note, now, put, refreshScreens, save, uid } from "./store";
@@ -13,7 +16,11 @@ export const chats = () => (extra.chats ??= {}) as Record<string, Chat>;
 
 export function contacts() {
   const customers = (db["/api/v1/customers"]?.b ?? []).filter((c: any) => c.activeClaims === 0).slice(0, 3);
-  return [{ phone: "+256770000001", name: "New number (not a customer yet)" }, ...customers.map((c: any) => ({ phone: c.phone, name: c.fullName }))];
+  const listed = [{ phone: "+256770000001", name: "New number (not a customer yet)" }, ...customers.map((c: any) => ({ phone: c.phone, name: c.fullName }))];
+  // Anyone who has been written to can be answered as.
+  const written = Object.values(chats()).filter((c) => c.messages.length && !listed.some((l) => l.phone === c.phone)).reverse().slice(0, 15);
+  const nameOf = (phone: string) => d.claimsList().find((c) => d.claim(c.claimId)?.customerPhone?.replace(/\s/g, "") === phone)?.customerName ?? known(phone)?.fullName ?? quotes.applications().find((a) => a.phone === phone)?.name ?? "";
+  return [...listed, ...written.map((c) => ({ phone: c.phone, name: c.name || nameOf(c.phone) }))];
 }
 
 export function chatFor(phone: string): Chat {
@@ -51,7 +58,16 @@ async function sideQuestion(chat: Chat, text: string): Promise<boolean> {
   } catch { return false; }
 }
 
+// An offer or a premium request that this number has not answered yet.
+const offered = (phone: string) => d.claimsList().find((c) => {
+  const s = flow.settlement(c.claimId);
+  return c.status === "ReadyForExport" && s.offerSentAt && !s.acceptedAt && !s.disputedAt && d.claim(c.claimId)?.customerPhone?.replace(/\s/g, "") === phone;
+});
+const owing = (phone: string) => quotes.applications().find((a) => a.phone === phone && a.stage === "payment");
+
 export function suggestions(chat: Chat): Suggestion {
+  if (offered(chat.phone)) return { say: ["I accept the offer", "I do not accept"] };
+  if (owing(chat.phone)) return { say: ["I have paid"] };
   const { flow, step, claimId } = chat.state;
   if (!step) return { say: claimId ? ["Where is my claim?", "I want to make a claim", "I want to insure my car"] : ["I want to make a claim", "I want to insure my car", "Hello"] };
   if (step === "consent") return { say: ["Yes, I agree", "No"] };
@@ -89,6 +105,15 @@ async function run(chat: Chat, text: string, doc?: { type: string; label: string
   s.data ??= {};
   const customer = known(chat.phone);
 
+  const offer = offered(chat.phone);
+  if (offer && /accept|agree/i.test(text)) {
+    if (/not|refuse|disagree/i.test(text)) { flow.disputeOffer(offer.claimId); return reply(chat, "Understood. A claims officer will call you about the amount. You have not agreed to anything."); }
+    flow.acceptOffer(offer.claimId, "WhatsApp");
+    return reply(chat, "Thank you. Your acceptance is recorded and payment is being arranged.");
+  }
+  const due = owing(chat.phone);
+  if (due && /paid|sent/i.test(text)) { quotes.payPremium(due, "reported on WhatsApp"); return reply(chat, `Thank you. We have your payment, reference ${due.paidRef}. Your policy follows shortly.`); }
+
   if (!s.step) {
     let want = /claim|accident|damage|stolen|theft|crash|hit|broke|fire/i.test(text) ? (/(where|status|how far|update)/i.test(text) ? "status" : "claim") : /insure|cover|quote|buy|policy|premium/i.test(text) ? "buy" : /status|where|update/i.test(text) ? "status" : null;
     if (!want && text.length > 3) {
@@ -104,15 +129,21 @@ async function run(chat: Chat, text: string, doc?: { type: string; label: string
     if (!want) return reply(chat, `Hello, this is Kato. ${MENU}`);
     s.flow = want as "claim" | "buy";
     s.step = "consent";
+    s.data.asked = text;
     return reply(chat, NOTICE);
   }
 
   if (text && /^(stop|cancel|start over)$/i.test(text)) { chat.state = {}; return reply(chat, "Stopped. Nothing more will be taken. Say hello when you want to start again."); }
-  if (text && s.step !== "story" && (await sideQuestion(chat, text))) return;
+  if (text && s.step !== "story" && s.step !== "need" && (await sideQuestion(chat, text))) return;
 
   if (s.step === "consent") {
     if (!yes(text)) { chat.state = {}; return reply(chat, "That is fine. I will not take any details. A person can help you at any branch."); }
-    if (s.flow === "buy") { s.step = "need"; return reply(chat, "Thank you. What would you like to insure?"); }
+    if (s.flow === "buy") {
+      s.step = "need";
+      // Do not ask again for what the first message already said.
+      if (/car|vehicle|motor|boda|medical|health|family|farm|crop|animal|life/i.test(s.data.asked ?? "")) return run(chat, s.data.asked);
+      return reply(chat, "Thank you. What would you like to insure?");
+    }
     const policy = customer && (policiesOf(customer.customerId).find((p) => p.productLine === "Motor") ?? policiesOf(customer.customerId)[0]);
     if (customer && policy) {
       Object.assign(s.data, { name: customer.fullName, policy: policy.policyNumber, line: policy.productLine });
@@ -188,15 +219,19 @@ async function run(chat: Chat, text: string, doc?: { type: string; label: string
       const value = /m(illion)?\b/i.test(text) ? n * 1_000_000 : n;
       if (!value) return reply(chat, "Please give the value as a number, for example 25 million.");
       s.data.value = value;
-      s.data.premium = Math.round((value * 0.04) / 1000) * 1000;
+      s.data.premium = premiumFor("Motor", value);
+      s.data.appId = quotes.open({ name: s.data.name, phone: chat.phone, line: "Motor", what: s.data.vehicle, value }).id;
+      quotes.application(s.data.appId)!.quoteSent = true;
       s.step = "quote";
       fact(s.leadId, "value", "Vehicle value", `UGX ${value.toLocaleString("en-US")}`);
       updateLead(s.leadId!, (l) => ({ ...l, stage: "Considering", stageLabel: "Considering", quoteStatus: "Indicative" }));
-      return reply(chat, `For ${s.data.vehicle} valued at UGX ${value.toLocaleString("en-US")}, comprehensive motor cover is about UGX ${s.data.premium.toLocaleString("en-US")} a year. This is an indication at a sample rate, not an offer. Would you like to go ahead?`);
+      return reply(chat, `For ${s.data.vehicle} valued at UGX ${value.toLocaleString("en-US")}, comprehensive motor cover is about UGX ${s.data.premium.toLocaleString("en-US")} a year. This is an indication at the current rate of ${rateOf("Motor")}%, not an offer. Would you like to go ahead?`);
     }
     if (s.step === "quote") {
       if (!yes(text)) { s.step = undefined; updateLead(s.leadId!, (l) => ({ ...l, stage: "NotNow", stageLabel: "Not now" })); return reply(chat, "Understood. I have noted it. Say hello when you want to look again."); }
       s.step = "id";
+      const a = quotes.application(s.data.appId);
+      if (a) quotes.move(a, "documents", "Customer wants to go ahead.");
       updateLead(s.leadId!, (l) => ({ ...l, stage: "ReadyToApply", stageLabel: "Ready to apply" }));
       return reply(chat, "Please send a photo of your national ID.");
     }
@@ -218,6 +253,8 @@ async function run(chat: Chat, text: string, doc?: { type: string; label: string
         ],
         draftedQuestions: ["Please send four photos of the vehicle, one from each side.", "Has the vehicle had an accident in the last three years?"],
       }, ...(db["/api/v1/underwriting/reviews"]?.b ?? [])]);
+      const applied = quotes.application(s.data.appId);
+      if (applied) quotes.move(applied, "underwriting", "National ID and logbook received.");
       note(`Application from ${s.data.name} is waiting in Underwriting.`);
       return reply(chat, "Thank you. Your application is with our underwriting team. They will contact you about inspection and payment.");
     }
@@ -232,6 +269,7 @@ function prospect(chat: Chat) {
   s.leadId = lead.leadId;
   if (s.data!.need === "Motor") { s.step = "vehicle"; return reply(chat, "What vehicle is it? Make, model and year."); }
   s.step = undefined;
+  if (["Medical", "Agriculture", "Life"].includes(s.data!.need)) quotes.open({ name: s.data!.name, phone: chat.phone, line: s.data!.need, what: `${s.data!.need} cover`, value: 0 });
   updateLead(lead.leadId, (l) => ({ ...l, stage: "WithAPerson", stageLabel: "With a person", followUpActions: ["Call back to quote"] }));
   reply(chat, `Thank you. A sales officer will contact you about ${s.data!.need} cover.`);
 }

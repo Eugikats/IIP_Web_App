@@ -1,6 +1,7 @@
 // Claude, through the artifact's "sample" capability. Where the page cannot use it (a local copy, or the person
 // declines), callers fall back to their scripted behaviour.
 import * as d from "./domain";
+import { items } from "./flow/assistant";
 import { db, note } from "./store";
 import { journeys } from "./journeys";
 import { navigate } from "../shims/router";
@@ -41,11 +42,12 @@ const tools = [
       return { ...brief(c), story: d.claim(c.claimId)?.incidentDescription, documents: d.docsOf(c.claimId).map((x) => x.originalFileName), missing: d.missingDocuments(c.claimId).map((m) => m.label), history: (db[`/api/v1/cases/${c.claimId}/timeline`]?.b ?? []).map((e: any) => e.summary) };
     },
   },
+  { name: "prepared_work", description: "What the background assistant has prepared and is waiting for the user's approval or judgement.", execute: () => items().slice(0, 25).map((i) => ({ what: i.title, why: i.why, needs: i.group === "check" ? "judgement" : "approval" })) },
   { name: "approvals_waiting", description: "Approval steps waiting for a decision.", execute: () => (db["/api/v1/approvals"]?.b ?? []).filter((a: any) => a.status === "Pending").map((a: any) => ({ claim: d.ref(a.caseId), risk: a.riskLevel })) },
   { name: "how_processes_work", description: "The claim and policy journeys step by step: who acts, where, what happens next, and the known gaps.", execute: () => journeys },
   {
     name: "open_screen",
-    description: "Open a screen of the portal for the user, for example /app/claims, /app/work-items, /app/acquisition, /app/underwriting or a claim's path.",
+    description: "Open a screen of the portal for the user, for example /app/today, /app/quotes, /app/pricing, /app/how, /app/claims, /app/work-items, /app/acquisition, /app/underwriting or a claim's path.",
     inputSchema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] },
     execute: ({ path }: any) => { navigate(String(path)); return "Opened."; },
   },

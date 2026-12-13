@@ -81,3 +81,29 @@
   .tw-body section { overflow: visible; }
   .tw-log { border-left: 0; border-top: 1px solid #e5e7eb; }
 }
+
+/* The twin's new screens */
+.tw-track { display: flex; margin: 0; padding: 0; list-style: none; gap: 4px; overflow-x: auto; }
+.tw-track li { flex: 1 1 0; min-width: 84px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; text-align: center; color: #6b7280; }
+.tw-track i { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid #d1d5db; border-radius: 999px; font-style: normal; font-size: 12px; background: #fff; }
+.tw-track li[data-state="past"] i { border-color: #1769ff; color: #1769ff; }
+.tw-track li[data-state="now"] { color: #0b1640; font-weight: 700; }
+.tw-track li[data-state="now"] i { background: #1769ff; border-color: #1769ff; color: #fff; }
+.tw-tab { border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 10px 12px; font-size: 13px; font-weight: 600; color: #6b7280; cursor: pointer; }
+.tw-tab[aria-selected="true"] { border-bottom-color: #1769ff; color: #0b1640; }
+.tw-thumb { display: block; width: 100%; padding: 8px; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; text-align: left; cursor: pointer; font-size: 13px; }
+.tw-thumb img { display: block; width: 100%; height: 190px; object-fit: cover; object-position: top; margin-bottom: 8px; }
+.tw-line { margin: 0 0 8px; padding: 8px 12px; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; font-size: 13px; }
+.tw-line-in { background: #f3f4f6; }
+.tw-line time { display: block; font-size: 12px; color: #6b7280; }
+.tw-row { display: block; width: 100%; padding: 10px 12px; border: 0; border-bottom: 1px solid #e5e7eb; background: transparent; text-align: left; cursor: pointer; }
+.tw-row strong { display: block; font-size: 13px; color: #0b1640; }
+.tw-row span { display: block; font-size: 12px; color: #6b7280; }
+.tw-row[aria-current="true"] { background: #fff; box-shadow: inset 3px 0 0 #1769ff; }
+.tw-bars { display: flex; align-items: flex-end; gap: 6px; margin-top: 12px; }
+.tw-bars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; font-size: 12px; color: #6b7280; }
+.tw-bars b { font-weight: 600; color: #0b1640; }
+.tw-bars i { display: block; width: 100%; min-height: 2px; background: #cbd5e1; }
+.tw-bars i[data-top="true"] { background: #1769ff; }
+.tw-pop { position: fixed; right: 16px; bottom: 120px; z-index: 110; width: min(340px, calc(100vw - 32px)); padding: 16px; border: 1px solid #d1d5db; border-radius: 16px; background: #fff; box-shadow: 0 12px 32px rgb(15 23 42 / 0.16); }
+.tw-narrow { max-width: 640px; }

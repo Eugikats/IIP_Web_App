@@ -1,0 +1,126 @@
+// How a claim is completed: the steps after approval that the product does not have yet (offer, acceptance,
+// payment, closing) and the decline path, on top of the product's own claim statuses.
+import * as d from "../domain";
+import { actions } from "../actions";
+import { db, extra, note, now, patch, save } from "../store";
+
+export const STAGES = ["Reported", "Documents", "Review", "Approval", "Offer", "Payment", "Completed"] as const;
+
+export type Settlement = { amount?: number; offerSentAt?: string; acceptedAt?: string; disputedAt?: string; paidAt?: string; reference?: string; declined?: string };
+export const settlement = (id: string): Settlement => ((extra.settlements ??= {})[id] ??= {});
+
+export const money = (n: number) => `UGX ${Math.round(n).toLocaleString("en-US")}`;
+export const finished = (status: string) => ["Settled", "Closed"].includes(status);
+
+export function stageOf(id: string): number {
+  const status = d.claim(id).status;
+  if (finished(status)) return 6;
+  if (status === "ReadyForExport") return settlement(id).acceptedAt ? 5 : 4;
+  if (status === "PendingApproval" || status === "Escalated") return 3;
+  return d.missingDocuments(id).length ? 1 : 2;
+}
+
+/** What the loss is assessed at, only if a document says so. */
+export function assessed(id: string): { gross: number; from: string } | null {
+  for (const doc of d.docsOf(id)) {
+    const field = (doc.fields ?? []).find((f: any) => f.name === "estimatedCostUgx" || f.name === "amount");
+    const value = Number(String(field?.effectiveValue ?? field?.extractedValue ?? "").replace(/[^0-9]/g, ""));
+    if (value > 0) return { gross: value, from: doc.originalFileName };
+  }
+  return null;
+}
+export const excessOf = (gross: number, line: string) => (line === "Motor" ? Math.min(gross, Math.max(200_000, gross * 0.1)) : 0);
+
+const approvalsFor = (id: string): any[] => (db["/api/v1/approvals"]?.b ?? []).filter((a: any) => a.caseId === id);
+const run = (path: string, params: string[], body: unknown = {}) => {
+  const found = actions.find(([, pattern]) => pattern.test(path));
+  return found?.[2]({ method: "POST", path, query: new URLSearchParams(), body, params });
+};
+
+export function sendForApproval(id: string) {
+  d.requestApproval(id, `Claim summary, ${d.docsOf(id).length} documents and the checks prepared for the approver.`);
+  if (d.claim(id).status === "Escalated") d.addEvent(id, "approval.created", "Sent to a supervisor.");
+  save();
+}
+
+/** One click approves and carries out the step. In the product today these are two separate actions. */
+export function approve(id: string) {
+  const open = approvalsFor(id).find((a) => ["Pending", "Approved"].includes(a.status) && !a.executedAt);
+  if (open) {
+    if (open.status === "Pending") run(`/api/v1/approvals/${open.approvalId}/approve`, [open.approvalId, "approve"]);
+    run(`/api/v1/approvals/${open.approvalId}/execute-next-step`, [open.approvalId]);
+  }
+  if (d.claim(id).status !== "ReadyForExport") d.setStatus(id, "ReadyForExport", "Approved.");
+  save();
+}
+
+export function sendBack(id: string) {
+  const open = approvalsFor(id).find((a) => a.status === "Pending");
+  if (open) run(`/api/v1/approvals/${open.approvalId}/reject`, [open.approvalId, "reject"]);
+  if (d.claim(id).status !== "InReview") d.setStatus(id, "InReview", "Sent back to the officer.");
+  save();
+}
+
+export function sendOffer(id: string, amount: number) {
+  const c = d.claim(id);
+  Object.assign(settlement(id), { amount, offerSentAt: now(), disputedAt: undefined });
+  d.tellCustomer(c.customerPhone, `Your claim ${d.ref(id)} is approved. We offer ${money(amount)}. Reply "I accept the offer" to go ahead, or "I do not accept" and a person will call you.`);
+  d.addEvent(id, "settlement.offered", `Offer of ${money(amount)} sent on WhatsApp with the discharge voucher.`);
+  note(`${d.ref(id)}: offer of ${money(amount)} sent to ${c.customerName}.`);
+  save();
+}
+
+export function acceptOffer(id: string, how: string) {
+  settlement(id).acceptedAt = now();
+  d.addEvent(id, "settlement.accepted", `Customer accepted the offer (${how}).`, how === "WhatsApp" ? "Customer" : "User");
+  note(`${d.ref(id)}: offer accepted (${how}). Ready for payment.`);
+  save();
+}
+
+export function disputeOffer(id: string) {
+  settlement(id).disputedAt = now();
+  d.addEvent(id, "settlement.disputed", "Customer did not accept the offer.", "Customer");
+  note(`${d.ref(id)}: the customer did not accept the offer.`);
+  save();
+}
+
+/** Finance pays in its own system; here its confirmation is made up and marked as such. */
+export function pay(id: string) {
+  const s = settlement(id);
+  s.paidAt = now();
+  s.reference = `SIM-${String(Date.now()).slice(-7)}`;
+  d.addEvent(id, "settlement.paid", `Payment of ${money(s.amount ?? 0)} confirmed, reference ${s.reference}.`, "Finance");
+  d.setStatus(id, "Settled", `Paid ${money(s.amount ?? 0)}.`);
+  d.tellCustomer(d.claim(id).customerPhone, `We have paid ${money(s.amount ?? 0)} for claim ${d.ref(id)}, reference ${s.reference}. How was your experience? Reply Good, Okay or Poor.`);
+  save();
+}
+
+export const declineLetter = (id: string, ground: string) =>
+  `Dear ${d.claim(id).customerName}, we have looked carefully at claim ${d.ref(id)} and cannot pay it because ${ground}. If you disagree, you can ask us to look again, and you can complain to the Insurance Regulatory Authority.`;
+
+export function decline(id: string, letter: string) {
+  settlement(id).declined = letter;
+  approvalsFor(id).filter((a) => a.status === "Pending").forEach((a) => patch("/api/v1/approvals", (list) => list.map((x: any) => (x.approvalId === a.approvalId ? { ...x, status: "Rejected", decision: "Rejected", allowedActions: [], decidedAt: now() } : x))));
+  d.setStatus(id, "Closed", "Declined. The letter was sent to the customer.", "Automation");
+  d.tellCustomer(d.claim(id).customerPhone, letter);
+  d.addEvent(id, "claim.declined", "Decline letter approved and sent.");
+  note(`${d.ref(id)}: declined, letter sent.`);
+  save();
+}
+
+export function remind(id: string, text?: string) {
+  const c = d.claim(id);
+  const missing = d.missingDocuments(id).map((m) => m.label);
+  d.tellCustomer(c.customerPhone, text ?? reminderText(id));
+  d.addEvent(id, "customer.reminded", `Asked for: ${missing.join(", ")}.`);
+  (extra.reminded ??= {})[id] = now();
+  note(`${d.ref(id)}: reminder sent on WhatsApp.`);
+  save();
+}
+export const reminderText = (id: string) =>
+  `Hello ${d.claim(id).customerName.split(" ")[0]}, to continue your claim ${d.ref(id)} we still need: ${d.missingDocuments(id).map((m) => m.label).join(", ")}. You can send a photo of each here.`;
+
+export function receiveMissing(id: string) {
+  d.missingDocuments(id).forEach((m) => d.addDocument(id, m.documentType, `${m.documentType}.${/photo/i.test(m.documentType) ? "jpg" : "pdf"}`, "WhatsApp"));
+  save();
+}

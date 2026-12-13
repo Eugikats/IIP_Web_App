@@ -1,0 +1,193 @@
+// The claim page redone: where the claim is, the one next step, then everything else behind tabs.
+import { useState } from "react";
+import { GlassCard } from "@/components/iip/Primitives";
+import { Button } from "@/components/ui/Button";
+import { StatusPill } from "@/components/ui/StatusPill";
+import { navigate, useLocation } from "../../shims/router";
+import * as d from "../domain";
+import { specimenUrl } from "../specimens";
+import { db, extra, note, now, save, useActivity } from "../store";
+import * as c from "./claim";
+import { date, Draft, Row, Steps, when, words } from "./ui";
+
+const TABS = ["Overview", "Documents", "Messages", "History"] as const;
+const GROUNDS = ["the policy does not cover this kind of loss", "it happened outside the period of cover", "the documents sent do not support it"];
+
+function NextStep({ id }: { id: string }) {
+  const claim = d.claim(id);
+  const stage = c.stageOf(id);
+  const s = c.settlement(id);
+  const a = c.assessed(id);
+  const suggested = a ? Math.round(a.gross - c.excessOf(a.gross, claim.productLine)) : 0;
+  const [amount, setAmount] = useState(suggested ? suggested.toLocaleString("en-US") : "");
+  const [reminder, setReminder] = useState(() => (stage === 1 ? c.reminderText(id) : ""));
+  const [letter, setLetter] = useState<string | null>(null);
+  const value = Number(amount.replace(/[^0-9]/g, ""));
+  const missing = d.missingDocuments(id);
+  const sheet = d.checklist(id);
+  const reminded = (extra.reminded as Record<string, string> | undefined)?.[id];
+  const escalated = claim.status === "Escalated";
+  const sla = d.claimsList().find((x) => x.claimId === id)?.slaStatus ?? "OnTrack";
+
+  const card = (who: string, title: string, body: React.ReactNode, buttons?: React.ReactNode) => (
+    <GlassCard className="!border-dls-primary !p-5" data-testid="next-step">
+      <div className="text-[12px] text-dls-text-muted">{stage === 6 ? "Finished" : `Next step · ${who}`}</div>
+      <h2 className="m-0 mt-0.5 text-[18px] font-bold text-dls-text-primary">{title}</h2>
+      <div className="mt-2 text-[13px] text-dls-text-secondary">{body}</div>
+      {buttons && <div className="mt-4 flex flex-wrap items-center gap-2">{buttons}</div>}
+    </GlassCard>
+  );
+
+  if (letter !== null) return card("Approver", "Check the decline letter", (
+    <>
+      <label className="block">Why it cannot be paid
+        <select className="mt-1 block w-full rounded-dls-control border border-dls-border-input bg-dls-surface px-3 py-2 text-[13px]" onChange={(e) => setLetter(c.declineLetter(id, e.target.value))}>
+          {GROUNDS.map((g) => <option key={g} value={g}>{g[0].toUpperCase() + g.slice(1)}</option>)}
+        </select>
+      </label>
+      <Draft label="Letter to the customer" value={letter} onChange={setLetter} />
+    </>
+  ), <><Button variant="primary" onClick={() => { c.decline(id, letter); setLetter(null); }}>Approve and send</Button><Button variant="ghost" onClick={() => setLetter(null)}>Cancel</Button></>);
+
+  const declineButton = <Button variant="ghost" onClick={() => setLetter(c.declineLetter(id, GROUNDS[0]))}>Decline</Button>;
+
+  if (stage === 1) return card("Claims officer", `Get ${missing.length} missing document${missing.length === 1 ? "" : "s"}`, (
+    <>
+      <p className="m-0">Still needed: {missing.map((m) => m.label).join(", ")}. The claim moves on by itself once they arrive.</p>
+      {reminded && <p className="m-0 mt-1">Reminder sent {when(reminded)}.</p>}
+      <Draft value={reminder} onChange={setReminder} />
+    </>
+  ), <><Button variant="primary" onClick={() => c.remind(id, reminder)}>{reminded ? "Send again" : "Send reminder"}</Button><Button variant="secondary" onClick={() => c.receiveMissing(id)}>Test: customer sends them</Button>{declineButton}</>);
+
+  if (stage === 2) return card("Claims officer", "Check the evidence and send for approval", (
+    <ul className="m-0 list-none p-0">
+      <li>{sheet.requiredReceived} of {sheet.requiredTotal} required documents received.</li>
+      <li>Risk: {String(claim.riskLevel).toLowerCase()}. Service standard: {words(sla).toLowerCase()}.</li>
+      <li>{a ? `${c.money(a.gross)} stated on ${a.from}.` : "No document states an amount yet."}</li>
+    </ul>
+  ), <><Button variant="primary" onClick={() => c.sendForApproval(id)}>Send for approval</Button>{declineButton}</>);
+
+  if (stage === 3) return card("Approver", escalated ? "Decide this escalated claim" : "Approve this claim", (
+    <p className="m-0">{sheet.requiredReceived} of {sheet.requiredTotal} required documents received. {a ? `Assessed at ${c.money(a.gross)}.` : "No amount is stated."} The summary and evidence are on the tabs below.</p>
+  ), <><Button variant="primary" onClick={() => c.approve(id)}>Approve</Button><Button variant="secondary" onClick={() => c.sendBack(id)}>Send back</Button>{declineButton}</>);
+
+  if (stage === 4) {
+    if (s.offerSentAt && !s.disputedAt) return card("Customer", `Waiting for ${claim.customerName} to accept ${c.money(s.amount!)}`, (
+      <p className="m-0">Sent {when(s.offerSentAt)}. They can reply on WhatsApp, or you can record a signed discharge voucher.</p>
+    ), <><Button variant="primary" onClick={() => c.acceptOffer(id, "signed voucher")}>Record signed voucher</Button><Button variant="ghost" onClick={() => c.sendOffer(id, s.amount!)}>Send again</Button></>);
+    return card("Claims officer", s.disputedAt ? "The offer was not accepted" : "Send the settlement offer", (
+      <>
+        {s.disputedAt && <p className="m-0 mb-2">Call the customer, then send a new offer.</p>}
+        <label className="block">Amount offered (UGX)
+          <input className="mt-1 block w-48 rounded-dls-control border border-dls-border-input bg-dls-surface px-3 py-2 text-[13px]" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Enter the amount" />
+        </label>
+        <p className="m-0 mt-1 text-[12px] text-dls-text-muted">{a ? `Worked out as ${c.money(a.gross)} on ${a.from}, less the sample excess of ${c.money(c.excessOf(a.gross, claim.productLine))}.` : "No document states an amount, so it is yours to enter."} The discharge voucher goes with it.</p>
+      </>
+    ), <Button variant="primary" disabled={!value} onClick={() => c.sendOffer(id, value)}>Send offer on WhatsApp</Button>);
+  }
+
+  if (stage === 5) return card("Finance", `Pay ${c.money(s.amount ?? 0)}`, (
+    <p className="m-0">The customer accepted {when(s.acceptedAt!)}. In the product, finance pays in its own system and the reference comes back here. This test makes one up.</p>
+  ), <Button variant="primary" onClick={() => c.pay(id)}>Confirm payment made</Button>);
+
+  const days = s.paidAt ? Math.max(0, Math.round((Date.parse(s.paidAt) - Date.parse(claim.createdAt)) / 86_400_000)) : null;
+  return card("", s.paidAt ? `Paid ${c.money(s.amount ?? 0)}. This claim is complete.` : s.declined ? "Declined and closed" : `This claim is ${d.STATUS[claim.status].toLowerCase()}`, (
+    <p className="m-0">{s.paidAt ? `Reference ${s.reference}. ${days === 0 ? "Settled the day it was reported." : `${days} days from report to payment.`} The amount now counts in pricing for ${claim.productLine}.` : s.declined ? "The customer has the letter and knows how to appeal." : "It was finished before these steps existed, so no offer or payment is recorded."}</p>
+  ), <Button variant="secondary" onClick={() => navigate("/app/pricing")}>See what it did to pricing</Button>);
+}
+
+export default function ClaimPage() {
+  useActivity();
+  const { pathname } = useLocation();
+  const id = pathname.split("/")[3];
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
+  const [message, setMessage] = useState("");
+  const claim = d.claim(id);
+  if (!claim) return <GlassCard>This claim is not in the records. <Button variant="ghost" onClick={() => navigate("/app/claims")}>Back to claims</Button></GlassCard>;
+
+  const stage = c.stageOf(id);
+  const sla = d.claimsList().find((x) => x.claimId === id)?.slaStatus ?? "OnTrack";
+  const docs = d.docsOf(id);
+  const sheet = d.checklist(id);
+  const events: any[] = db[`/api/v1/cases/${id}/timeline`]?.b ?? [];
+  const chat = (extra.chats as any)?.[claim.customerPhone?.replace(/\s/g, "")];
+  const drafts: any[] = db[`/api/v1/cases/${id}/customer-updates`]?.b ?? [];
+  const view = (doc: any) => window.dispatchEvent(new CustomEvent("tw-view", { detail: { url: specimenUrl(d.documentSvg(id, doc.documentId)), title: doc.originalFileName } }));
+  const count: Record<string, number> = { Documents: docs.length, Messages: chat?.messages.length ?? 0 };
+
+  return (
+    <div className="mx-auto max-w-5xl">
+      <button type="button" className="border-0 bg-transparent p-0 text-[13px] text-dls-text-secondary dls-focus-outline" onClick={() => navigate("/app/claims")}>Claims › {d.ref(id)}</button>
+      <div className="mb-4 mt-1 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="m-0 text-[23px] font-bold text-dls-text-primary">{claim.customerName}</h1>
+          <p className="m-0 text-[13px] text-dls-text-secondary">{claim.productLine} · {words(claim.claimType)} · reported through {words(claim.channel)} · incident {date(claim.incidentDate)}</p>
+        </div>
+        <div className="flex gap-2"><StatusPill tone={stage === 6 ? "neutral" : "info"} label={d.STATUS[claim.status] ?? claim.status} />{sla !== "OnTrack" && stage < 6 && <StatusPill tone="warning" label={words(sla)} />}{claim.riskLevel !== "Low" && <StatusPill tone="warning" label={`${claim.riskLevel} risk`} />}</div>
+      </div>
+      <GlassCard className="mb-4 !p-3"><Steps labels={c.STAGES} at={stage} done={stage === 6} /></GlassCard>
+      <NextStep key={`${id}:${stage}`} id={id} />
+
+      <div className="mt-5 flex flex-wrap gap-1 border-b border-dls-border-subtle" role="tablist">
+        {TABS.map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className="tw-tab" onClick={() => setTab(t)}>{t}{count[t] ? ` (${count[t]})` : ""}</button>)}
+      </div>
+
+      {tab === "Overview" && (
+        <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div>
+            <h3 className="m-0 text-[15px] font-bold text-dls-text-primary">What happened</h3>
+            <p className="mt-1 text-[14px] text-dls-text-secondary">{claim.incidentDescription || "No account was given."}</p>
+            <h3 className="m-0 mt-4 text-[15px] font-bold text-dls-text-primary">Summary prepared by the assistant</h3>
+            <p className="mt-1 text-[14px] text-dls-text-secondary">{d.claimSummary(id).summary}</p>
+          </div>
+          <div className="divide-y divide-dls-border-subtle">
+            <Row label="Policy">{claim.policyNumber || "Not matched"}</Row>
+            <Row label="Phone">{claim.customerPhone || "None"}</Row>
+            <Row label="Email">{claim.customerEmail || "None"}</Row>
+            <Row label="Owner">{claim.assignedUserId ? "You" : claim.assignedTeam || "Nobody"}</Row>
+            <Row label="Required documents">{sheet.requiredReceived} of {sheet.requiredTotal}</Row>
+          </div>
+        </div>
+      )}
+
+      {tab === "Documents" && (
+        <div className="mt-4">
+          {sheet.missingRequiredDocuments.length > 0 && <p className="m-0 mb-3 text-[13px] text-dls-warning-text">Still missing: {sheet.missingRequiredDocuments.map((m: any) => m.label).join(", ")}.</p>}
+          <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-3">
+            {docs.map((doc) => (
+              <li key={doc.documentId}>
+                <button type="button" className="tw-thumb dls-focus-outline" onClick={() => view(doc)}>
+                  <img src={specimenUrl(d.documentSvg(id, doc.documentId))} alt="" />
+                  <span>{sheet.slots.find((s: any) => s.key === doc.documentType)?.label ?? words(doc.documentType)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {docs.length === 0 && <p className="text-[13px] text-dls-text-muted">No documents yet.</p>}
+          {docs.length > 0 && <Button variant="secondary" className="mt-3" onClick={() => navigate(`/app/claims/${id}/extraction`)}>Check what was read from them</Button>}
+        </div>
+      )}
+
+      {tab === "Messages" && (
+        <div className="mt-4 max-w-2xl">
+          {drafts.filter((u) => u.status !== "Sent").map((u) => <p key={u.updateId} className="m-0 mb-2 text-[13px] text-dls-text-secondary">Drafted, not sent: {u.messageBody}</p>)}
+          {!chat?.messages.length && <p className="text-[13px] text-dls-text-muted">No messages with this customer yet.</p>}
+          {chat?.messages.map((m: any, i: number) => <p key={i} className={`tw-line ${m.from === "customer" ? "tw-line-in" : ""}`}>{m.doc ? `[${m.doc.label}] ` : ""}{m.text}<time>{when(m.at)}</time></p>)}
+          <Draft label="Write to the customer on WhatsApp" value={message} onChange={setMessage} />
+          <Button variant="secondary" disabled={!message.trim() || !claim.customerPhone} onClick={() => { d.tellCustomer(claim.customerPhone, message.trim()); d.addEvent(id, "customer.message_send", "Message sent on WhatsApp."); note(`${d.ref(id)}: message sent.`); save(); setMessage(""); }}>Send</Button>
+        </div>
+      )}
+
+      {tab === "History" && (
+        <div className="mt-4">
+          <p className="m-0 mb-2 text-[13px] text-dls-text-muted">This is the audit log. Every action is recorded as it happens, with who and when. Nobody types anything for it.</p>
+          <ul className="m-0 list-none p-0">
+            {[...events].reverse().map((e) => <li key={e.eventId} className="grid gap-1 border-t border-dls-border-subtle py-2 text-[13px] sm:grid-cols-[130px_140px_1fr]"><span className="text-dls-text-muted">{when(e.timestamp)}</span><span className="text-dls-text-muted">{e.actor === "local-admin" || e.actor === "User" ? "You" : e.actor}</span><span className="text-dls-text-primary">{e.summary}</span></li>)}
+          </ul>
+          {!events.length && <p className="text-[13px] text-dls-text-muted">No history recorded on this demo claim.</p>}
+        </div>
+      )}
+      <p className="mt-6 text-[12px] text-dls-text-muted"><button type="button" className="border-0 bg-transparent p-0 underline dls-focus-outline" onClick={() => navigate(`${pathname}?old=1`)}>Compare with the claim page the product has today</button></p>
+    </div>
+  );
+}

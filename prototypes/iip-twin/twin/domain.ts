@@ -162,7 +162,8 @@ export function documentSvg(id: string, documentId: string) {
   const d = docsOf(id).find((x) => x.documentId === documentId);
   const c = claim(id);
   const placed: PlacedField[] = /photo/i.test(d?.documentType ?? "") ? [] : (d?.fields ?? []).map((f: any) => ({ label: fieldLabel(f.name), value: f.effectiveValue ?? f.extractedValue, box: f.boundingBox }));
-  return specimen(d?.documentType ?? "Document", personOf(c), placed);
+  const amount = (d?.fields ?? []).find((f: any) => f.name === "amount")?.effectiveValue;
+  return specimen(d?.documentType ?? "Document", { ...personOf(c), amount }, placed);
 }
 
 export function addDocument(id: string, documentType: string, fileName: string, channel = "Portal") {
@@ -170,6 +171,8 @@ export function addDocument(id: string, documentType: string, fileName: string, 
   const documentId = uid();
   const template = Object.entries(db).flatMap(([k, v]) => (k.endsWith("/documents") && Array.isArray(v.b) ? v.b : [])).find((d: any) => d.allowedActions?.length) ?? {};
   const values: [string, unknown][] = /photo/i.test(documentType) ? [] : [["claimantName", c.customerName], ["policyNumber", c.policyNumber], ["dateOfLoss", c.incidentDate]];
+  // A made-up figure for the specimen estimate or invoice, different from claim to claim.
+  if (/estimate|invoice|receipt|bill|quotation/i.test(documentType)) values.push(["amount", `UGX ${(900_000 + (parseInt(id.slice(0, 4), 16) % 40) * 100_000).toLocaleString("en-US")}`]);
   const boxes = boxed(values.map(([n]) => n));
   const record = {
     ...template,
@@ -240,7 +243,7 @@ export function claimSummary(id: string) {
   const missing = missingDocuments(id);
   return {
     caseId: id,
-    summary: `${c.customerName} reported ${/^[aeiou]/i.test(c.claimType) ? "an" : "a"} ${String(c.claimType).toLowerCase()} claim on ${c.incidentDate} under ${c.policyNumber || "a policy not yet matched"}. ${c.incidentDescription} ${docsOf(id).length} documents are on file.${missing.length ? ` Still missing: ${missing.map((m) => m.label).join(", ")}.` : " Nothing required is missing."}`,
+    summary: `${c.customerName} reported ${/^[aeiou]/i.test(c.claimType) ? "an" : "a"} ${String(c.claimType).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/\s*claim$/i, "").toLowerCase()} claim on ${c.incidentDate ? new Date(c.incidentDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "a date not given"} under ${c.policyNumber || "a policy not yet matched"}. ${c.incidentDescription} ${docsOf(id).length} documents are on file.${missing.length ? ` Still missing: ${missing.map((m) => m.label).join(", ")}.` : " Nothing required is missing."}`,
     openQuestions: missing.length ? missing.map((m) => `Ask the customer for: ${m.label}.`) : ["Confirm the estimate matches the photos before sending for approval."],
     riskSignals: [], knowledgeSources: [], evidenceRefs: docsOf(id).map((d) => d.originalFileName), confidence: 0.82,
     agentActionLogId: uid(), caseReviewId: uid(), correlationId: "twin",

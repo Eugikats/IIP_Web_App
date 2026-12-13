@@ -9,6 +9,14 @@ import { install, navigate, setParams, useLocation } from "../shims/router";
 import { Redirect } from "../shims/next-navigation";
 import { startBackend, useVersion } from "./backend";
 import Dock from "./Dock";
+import ClaimPage from "./flow/ClaimPage";
+import HowPage from "./flow/HowPage";
+import PricingPage from "./flow/PricingPage";
+import QuotesPage from "./flow/QuotesPage";
+import TodayPage from "./flow/TodayPage";
+
+// The screens the twin adds, and the claim page it replaces.
+const NEW: Record<string, ComponentType> = { "/app/today": TodayPage, "/app/quotes": QuotesPage, "/app/pricing": PricingPage, "/app/how": HowPage };
 
 function match(segments: string[], parts: string[]) {
   const params: Record<string, string | string[]> = {};
@@ -22,7 +30,10 @@ function match(segments: string[], parts: string[]) {
   return i === parts.length ? params : null;
 }
 
-function resolve(pathname: string) {
+function resolve(pathname: string, search = ""): { route: { page: ComponentType<any>; layouts: ComponentType<any>[] }; params: Record<string, string | string[]> } | null {
+  const Own = NEW[pathname] ?? (/^\/app\/claims\/[0-9a-f-]{36}$/.test(pathname) && !search.includes("old=1") ? ClaimPage : null);
+  // New screens sit inside the same shell as the portal's own.
+  if (Own) return { route: { page: Own as ComponentType<any>, layouts: resolve("/app/claims")!.route.layouts }, params: {} };
   const parts = pathname.split("/").filter(Boolean);
   for (const route of routes) {
     const params = match(route.segments, parts);
@@ -68,14 +79,14 @@ class Boundary extends Component<{ children: ReactNode }, { error: Error | null 
 function App() {
   const location = useLocation();
   const version = useVersion();
-  const found = useMemo(() => resolve(location.pathname), [location.pathname]);
+  const found = useMemo(() => resolve(location.pathname, location.search), [location.pathname, location.search]);
   useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
   if (found) setParams(found.params);
 
   let content: ReactNode = <div style={{ padding: 32 }}>There is no screen at {location.pathname}. <button type="button" onClick={() => navigate("/app")}>Go to the workspace</button></div>;
   if (found) {
     // The key reloads the screen when the WhatsApp chat or a reset changes the records underneath it.
-    content = <Boundary key={location.pathname}><Page key={`${location.pathname}:${version}`} page={found.route.page} params={found.params} search={location.search} /></Boundary>;
+    content = <Boundary key={location.pathname}><Page key={`${location.pathname}${location.search}:${version}`} page={found.route.page} params={found.params} search={location.search} /></Boundary>;
     for (const Layout of [...found.route.layouts].reverse()) content = <Layout>{content}</Layout>;
   }
   return (
@@ -87,7 +98,7 @@ function App() {
   );
 }
 
-install("/app");
+install("/app/today");
 window.print = () => undefined;
 window.confirm = () => true;
 window.prompt = (message?: string) => { void message; return "Reason given in the twin"; };

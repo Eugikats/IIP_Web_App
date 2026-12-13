@@ -30,7 +30,7 @@ await page.waitForTimeout(4000);
 const frame = page.frameLocator("iframe");
 console.log("portal shown:", await frame.locator("#portal").count());
 if (!(await frame.locator("#portal").count())) { console.log([...problems].slice(0, 8).join("\n")); await browser.close(); server.close(); process.exit(1); }
-await frame.getByRole("button", { name: "WhatsApp" }).click();
+await frame.getByRole("button", { name: "WhatsApp", exact: true }).click();
 const phone = frame.getByRole("complementary", { name: "WhatsApp simulator" });
 await phone.getByLabel("You are").selectOption({ index: 1 });
 for (const t of ["I want to make a claim", "Yes, I agree", "Accident", "Today", "Jinja Road", "A truck scratched my door."]) {

@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { changes } from "./changes.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const portal = path.resolve(here, "../../web/portal");
@@ -55,6 +56,7 @@ const generated = [
 ].join("\n");
 
 const cssImports = new Set();
+const applied = new Set();
 const shim = (name) => path.join(here, "shims", name);
 const plugin = {
   name: "portal",
@@ -71,7 +73,14 @@ const plugin = {
     build.onLoad({ filter: /\.(tsx|ts)$/ }, (a) => {
       if (!a.path.startsWith(portal + path.sep) || a.path.includes("node_modules")) return undefined;
       const override = path.join(here, "overrides", path.relative(portal, a.path));
-      let code = fs.readFileSync(fs.existsSync(override) ? override : a.path, "utf8");
+      let code = fs.readFileSync(fs.existsSync(override) ? override : a.path, "utf8").replace(/\r\n/g, "\n");
+      for (const [index, [file, find, put]] of changes.entries()) {
+        if (posix(path.relative(portal, a.path)) !== file) continue;
+        const next = code.replace(find, put);
+        if (next === code) throw new Error(`Change ${index + 1} no longer matches ${file}: ${find}`);
+        code = next;
+        applied.add(index);
+      }
       code = code.replace(/\bwindow\.location\b/g, "window.__loc").replace(/\bwindow\.history\b/g, "window.__history");
       for (const file of publicFiles) code = code.split(`"/${file}`).join(`"assets/${file}`).split(`'/${file}`).join(`'assets/${file}`).split(`\`/${file}`).join(`\`assets/${file}`);
       return { contents: code, loader: a.path.endsWith("tsx") ? "tsx" : "ts", resolveDir: path.dirname(a.path) };
@@ -105,9 +114,12 @@ await esbuild.build({
   logLevel: "warning",
 });
 
+const unused = changes.filter((_, i) => !applied.has(i)).map(([file]) => file);
+if (unused.length) throw new Error(`Changes for files that are not in the build: ${[...new Set(unused)].join(", ")}`);
+
 process.chdir(portal);
 const base = (await import(pathToFileURL(path.join(portal, "tailwind.config.ts")).href)).default;
-const config = { ...base, content: [...base.content, posix(path.join(here, "overrides/**/*.{ts,tsx}"))] };
+const config = { ...base, content: [...base.content, posix(path.join(here, "overrides/**/*.{ts,tsx}")), posix(path.join(here, "twin/**/*.{ts,tsx}"))] };
 let css = "";
 for (const file of [path.join(portal, "app/globals.css"), path.join(portal, "app/lovable.css"), ...cssImports].filter((f, i, all) => all.indexOf(f) === i)) {
   if (!fs.existsSync(file)) continue;
