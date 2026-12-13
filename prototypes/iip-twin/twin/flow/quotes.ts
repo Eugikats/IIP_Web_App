@@ -1,4 +1,5 @@
 // Buying a policy, from enquiry to issued policy. The product stops at a prospect; these are the missing steps.
+import { fill, wording } from "./messages";
 import * as d from "../domain";
 import { db, extra, note, now, patch, put, save, uid } from "../store";
 import { money } from "./claim";
@@ -42,9 +43,10 @@ export function open(input: { name: string; phone: string; line: string; what: s
 export const quoteText = (a: Application) =>
   `Hello ${a.name.split(" ")[0]}, your ${a.line.toLowerCase()} cover for ${a.what}, insured for ${money(a.value)}, is ${money(a.premium)} a year. Reply "Yes, go ahead" to apply. A person checks every application before cover starts.`;
 
+export const quoteKey = (a: Application) => `quote:${a.id}:${a.premium}`;
 export function sendQuote(a: Application) {
   a.quoteSent = true;
-  d.tellCustomer(a.phone, quoteText(a));
+  d.tellCustomer(a.phone, wording(quoteKey(a), quoteText(a)));
   log(a, "Quote sent on WhatsApp.");
 }
 
@@ -62,13 +64,19 @@ export function checks(a: Application) {
 }
 export const recommendation = (a: Application) => (checks(a).every((c) => c.ok) ? "Accept at the standard rate" : "Refer to a senior underwriter");
 
+export const acceptKey = (a: Application) => `accept:${a.id}:${a.premium}`;
+export const acceptText = (a: Application) => `Good news ${a.name.split(" ")[0]}: your application is accepted. Pay ${money(a.premium)} by mobile money to start your cover, then reply "I have paid".`;
+export const refuseKey = (a: Application) => `refuse:${a.id}`;
+export const issueKey = (a: Application) => `issue:${a.id}`;
+export const issueText = "Your cover has started. Policy {policy}, valid to {date}. Your policy schedule is attached.";
+
 export function accept(a: Application) {
   move(a, "payment", "Underwriter accepted at the standard rate.");
-  d.tellCustomer(a.phone, `Good news ${a.name.split(" ")[0]}: your application is accepted. Pay ${money(a.premium)} by mobile money to start your cover, then reply "I have paid".`);
+  d.tellCustomer(a.phone, wording(acceptKey(a), acceptText(a)));
 }
 
 export const declineText = (a: Application) => `Hello ${a.name.split(" ")[0]}, we are not able to offer this cover as it stands. A member of our team will call you to explain and discuss other options.`;
-export function declineApplication(a: Application, text = declineText(a)) {
+export function declineApplication(a: Application, text = wording(refuseKey(a), declineText(a))) {
   move(a, "declined", "Underwriter declined. The customer was told.");
   d.tellCustomer(a.phone, text);
 }
@@ -95,6 +103,6 @@ export function issue(a: Application) {
   } else patch(`/api/v1/customers/${customer.customerId}`, (c) => ({ ...c, policies: [policy, ...(c.policies ?? [])] }));
   move(a, "issued", `Policy ${a.policyNumber} issued, cover to ${policy.effectiveTo}.`);
   const chat = ((extra.chats ??= {})[a.phone] ??= { phone: a.phone, name: a.name, messages: [], state: {} });
-  chat.messages.push({ from: "staff", at: now(), text: `Your cover has started. Policy ${a.policyNumber}, valid to ${policy.effectiveTo}. Your policy schedule is attached.`, doc: { type: "PolicySchedule", label: "Policy schedule" } });
+  chat.messages.push({ from: "staff", at: now(), text: fill(wording(issueKey(a), issueText), { policy: a.policyNumber!, date: policy.effectiveTo }), doc: { type: "PolicySchedule", label: "Policy schedule" } });
   save();
 }

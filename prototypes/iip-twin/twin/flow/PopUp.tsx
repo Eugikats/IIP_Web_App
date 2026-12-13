@@ -1,9 +1,10 @@
 // The assistant taps you on the shoulder: one pop-up for the newest thing it has prepared.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { navigate, useLocation } from "../../shims/router";
 import { useActivity } from "../store";
 import * as assistant from "./assistant";
+import { Message } from "./ui";
 
 const seen = new Set<string>();
 let first = true;
@@ -12,6 +13,9 @@ export default function PopUp({ quiet }: { quiet: boolean }) {
   const tick = useActivity();
   const { pathname } = useLocation();
   const [item, setItem] = useState<assistant.Item | null>(null);
+  const [editing, setEditing] = useState(false);
+  const busy = useRef(false);
+  busy.current = editing;
   useEffect(() => {
     const timer = setTimeout(() => {
       assistant.runStanding();
@@ -21,7 +25,7 @@ export default function PopUp({ quiet }: { quiet: boolean }) {
         const opening = fresh.find((i) => i.kind === "Renewals") ?? fresh[0];
         fresh.forEach((i) => seen.add(i.id));
         setItem(opening ?? null);
-      } else if (fresh.length) {
+      } else if (fresh.length && !busy.current) {
         fresh.forEach((i) => seen.add(i.id));
         setItem(fresh[0]);
       }
@@ -34,8 +38,9 @@ export default function PopUp({ quiet }: { quiet: boolean }) {
       <div className="text-[12px] text-dls-text-muted">Prepared for you</div>
       <div className="mt-0.5 text-[14px] font-bold text-dls-text-primary">{item.title}</div>
       <p className="m-0 mt-1 text-[12.5px] text-dls-text-secondary">{item.why[0]}</p>
+      {item.message && <Message key={item.id} {...item.message} onEditing={setEditing} />}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button variant="primary" onClick={() => { assistant.perform(item); setItem(null); }}>{item.primary}</Button>
+        <Button variant="primary" disabled={editing} onClick={() => { assistant.perform(item); setItem(null); }}>{item.primary}</Button>
         <Button variant="secondary" onClick={() => { setItem(null); navigate("/app/today"); }}>Review</Button>
         <Button variant="ghost" onClick={() => setItem(null)}>Later</Button>
       </div>

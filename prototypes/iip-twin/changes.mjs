@@ -71,4 +71,15 @@ const menu = [
   ["components/iip/Sidebar.tsx", /^/, 'import { Sparkles as TwToday, ReceiptText as TwQuotes, Calculator as TwPricing, Route as TwHow } from "lucide-react";\n'],
 ];
 
-export const changes = [...noReasons, ...fixes, ...menu];
+// 4. Every drafted message can be edited and saved before it goes.
+const addImport = (file, name) => [file, /^(?=import )/m, `import { ${name} } from "@twin/messages";\n`];
+const editable = [
+  addImport("lovable-pages/Communications.tsx", "UpdateMessage"),
+  ["lovable-pages/Communications.tsx", `<div className="max-w-[420px] truncate text-[11.5px] text-dls-text-secondary">{item.messageBody}</div>`, `<div className="max-w-[420px]"><UpdateMessage id={item.updateId} fallback={item.messageBody} /></div>`],
+  addImport("components/CustomerUpdatePanel.tsx", "UpdateMessage"),
+  ["components/CustomerUpdatePanel.tsx", `<p className="mt-3 text-sm leading-6 text-dls-text-secondary">{update.messageBody}</p>`, `<UpdateMessage id={update.updateId} fallback={update.messageBody} />`],
+  addImport("lovable-pages/Retention.tsx", "ReminderMessage"),
+  ["lovable-pages/Retention.tsx", `<span className="text-[12.5px] text-dls-text-muted">Not drafted</span>\n                      )}`, `<span className="text-[12.5px] text-dls-text-muted">Not drafted</span>\n                      )}\n                      <ReminderMessage policyId={item.policyId} />`],
+];
+
+export const changes = [...noReasons, ...fixes, ...menu, ...editable];

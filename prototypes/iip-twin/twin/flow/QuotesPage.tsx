@@ -6,12 +6,13 @@ import { useActivity } from "../store";
 import { money } from "./claim";
 import { LINES, premiumFor, rateOf } from "./pricing";
 import * as q from "./quotes";
-import { Row, Steps, when } from "./ui";
+import { Message, Row, Steps, when } from "./ui";
 
 const LABEL: Record<q.AppStage, string> = { quote: "Quote", documents: "Waiting for documents", underwriting: "Underwriting", payment: "Waiting for premium", issue: "Ready to issue", issued: "Policy issued", declined: "Declined" };
 const field = "mt-1 block w-full rounded-dls-control border border-dls-border-input bg-dls-surface px-3 py-2 text-[13px]";
 
 function Next({ a }: { a: q.Application }) {
+  const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(a.value ? a.value.toLocaleString("en-US") : "");
   const amount = Number(value.replace(/[^0-9]/g, ""));
   if (a.stage === "quote" && !a.value) return (
@@ -24,9 +25,10 @@ function Next({ a }: { a: q.Application }) {
   );
   if (a.stage === "quote") return (
     <>
-      <p className="m-0">{a.quoteSent ? "Quote sent. Waiting for them to say yes on WhatsApp." : q.quoteText(a)}</p>
+      <p className="m-0">{a.quoteSent ? "Quote sent. Waiting for them to say yes on WhatsApp." : "The quote is ready to send."}</p>
+      {!a.quoteSent && <Message id={q.quoteKey(a)} text={q.quoteText(a)} onEditing={setEditing} />}
       <div className="mt-3 flex flex-wrap gap-2">
-        {a.quoteSent ? <Button variant="primary" onClick={() => q.move(a, "documents", "Customer wants to go ahead.")}>Record their yes</Button> : <Button variant="primary" onClick={() => q.sendQuote(a)}>Send quote on WhatsApp</Button>}
+        {a.quoteSent ? <Button variant="primary" onClick={() => q.move(a, "documents", "Customer wants to go ahead.")}>Record their yes</Button> : <Button variant="primary" disabled={editing} onClick={() => q.sendQuote(a)}>Send quote on WhatsApp</Button>}
       </div>
     </>
   );
@@ -40,9 +42,11 @@ function Next({ a }: { a: q.Application }) {
     <>
       <ul className="m-0 list-none p-0">{q.checks(a).map((c) => <li key={c.label}>{c.ok ? "Passed: " : "Check: "}{c.label}.</li>)}</ul>
       <p className="m-0 mt-2 font-semibold text-dls-text-primary">Recommendation: {q.recommendation(a)}. The underwriter decides.</p>
+      <Message id={q.acceptKey(a)} text={q.acceptText(a)} label="If you accept, they are told" onEditing={setEditing} />
+      <Message id={q.refuseKey(a)} text={q.declineText(a)} label="If you decline, they are told" onEditing={setEditing} />
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button variant="primary" onClick={() => q.accept(a)}>Accept</Button>
-        <Button variant="ghost" onClick={() => q.declineApplication(a)}>Decline and tell them</Button>
+        <Button variant="primary" disabled={editing} onClick={() => q.accept(a)}>Accept</Button>
+        <Button variant="ghost" disabled={editing} onClick={() => q.declineApplication(a)}>Decline and tell them</Button>
       </div>
     </>
   );
@@ -55,7 +59,8 @@ function Next({ a }: { a: q.Application }) {
   if (a.stage === "issue") return (
     <>
       <p className="m-0">Premium received, reference {a.paidRef ?? "from the sample"}. The policy schedule is prepared.</p>
-      <Button variant="primary" className="mt-3" onClick={() => q.issue(a)}>Issue and send the policy</Button>
+      <Message id={q.issueKey(a)} text={q.issueText} hint="{policy} and {date} are filled in when it is issued." onEditing={setEditing} />
+      <Button variant="primary" className="mt-3" disabled={editing} onClick={() => q.issue(a)}>Issue and send the policy</Button>
     </>
   );
   if (a.stage === "issued") return <p className="m-0">Policy {a.policyNumber} is issued. It is on the customer record, so claims and renewal reminders use it.</p>;

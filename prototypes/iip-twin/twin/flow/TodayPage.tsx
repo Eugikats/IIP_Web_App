@@ -4,11 +4,10 @@ import { Button } from "@/components/ui/Button";
 import { navigate } from "../../shims/router";
 import { useActivity } from "../store";
 import * as assistant from "./assistant";
-import { Draft, when } from "./ui";
+import { Message, when } from "./ui";
 
 function Prepared({ item, lead }: { item: assistant.Item; lead: boolean }) {
-  const [draft, setDraft] = useState(item.draft ?? "");
-  const [show, setShow] = useState(false);
+  const [editing, setEditing] = useState(false);
   return (
     <GlassCard className="!p-4" data-testid="prepared-item">
       <div className="flex flex-wrap items-start gap-3">
@@ -21,23 +20,18 @@ function Prepared({ item, lead }: { item: assistant.Item; lead: boolean }) {
           {item.example && <p className="m-0 mt-1 text-[12px] text-dls-warning-text">{item.example}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {item.primary && <Button variant={lead ? "primary" : "secondary"} onClick={() => assistant.perform(item, draft)}>{item.primary}</Button>}
-          {(item.draft || item.people) && <Button variant="ghost" aria-expanded={show} onClick={() => setShow(!show)}>{show ? "Hide" : "Preview"}</Button>}
+          {item.primary && <Button variant={lead ? "primary" : "secondary"} disabled={editing} title={editing ? "Save or cancel your edit first" : undefined} onClick={() => assistant.perform(item)}>{item.primary}</Button>}
           {item.path && <Button variant="ghost" onClick={() => navigate(item.path!)}>Open</Button>}
           <Button variant="ghost" onClick={() => assistant.dismiss(item)}>Not now</Button>
         </div>
       </div>
-      {show && (
-        <div className="mt-2 border-t border-dls-border-subtle pt-2">
-          {item.people && <p className="m-0 text-[12px] text-dls-text-muted">To: {item.people.slice(0, 8).join(", ")}{item.people.length > 8 ? ` and ${item.people.length - 8} more` : ""}</p>}
-          {item.draft !== undefined && <Draft value={draft} onChange={setDraft} />}
-          {item.auto && (
-            <label className="mt-2 flex items-center gap-2 text-[12.5px] text-dls-text-secondary">
-              <input type="checkbox" checked={assistant.autoOn(item.auto)} onChange={(e) => assistant.setAuto(item.auto!, e.target.checked)} />
-              From now on, send these without asking me
-            </label>
-          )}
-        </div>
+      {item.people && <p className="m-0 mt-2 text-[12px] text-dls-text-muted">To: {item.people.slice(0, 6).join(", ")}{item.people.length > 6 ? ` and ${item.people.length - 6} more` : ""}</p>}
+      {item.message && <Message {...item.message} onEditing={setEditing} />}
+      {item.auto && (
+        <label className="mt-2 flex items-center gap-2 text-[12.5px] text-dls-text-secondary">
+          <input type="checkbox" checked={assistant.autoOn(item.auto)} onChange={(e) => assistant.setAuto(item.auto!, e.target.checked)} />
+          From now on, send these without asking me
+        </label>
       )}
     </GlassCard>
   );

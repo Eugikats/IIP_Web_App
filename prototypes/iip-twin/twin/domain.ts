@@ -1,3 +1,4 @@
+import { fill, wording } from "./flow/messages";
 // What happens to the records when somebody acts. The claim status rules are copied from
 // InsuranceIntelligence.Domain/Cases/ClaimStatusTransitions.cs.
 import { db, extra, note, now, patch, put, uid } from "./store";
@@ -48,6 +49,10 @@ const TOLD: Record<string, [string, string]> = {
   Closed: ["Your claim is closed", "This claim is now closed. If you think something is missing, ask us to look again."],
 };
 
+export const statusKey = (status: string) => `status:${status}`;
+/** The standard message a customer gets when a claim reaches this status. */
+export const statusText = (status: string) => (TOLD[status] ? `${TOLD[status][0]}. ${TOLD[status][1]} ({claim})` : "");
+
 export function statusOptions(id: string) {
   const current = claim(id)?.status ?? "New";
   const options = MANUAL.filter(([from]) => from === current).map(([, to, sup]) => ({ status: to, label: STATUS[to], requiresSupervisor: !!sup, allowedForYou: true }));
@@ -72,7 +77,7 @@ export function setStatus(id: string, to: string, summary: string, actor = "User
   updateClaim(id, { status: to });
   put(`/api/v1/cases/${id}/status-options`, statusOptions(id));
   addEvent(id, "case.status_changed", summary, actor, before, to);
-  if (actor !== "Automation" && TOLD[to]) tellCustomer(claim(id).customerPhone, `${TOLD[to][0]}. ${TOLD[to][1]} (${ref(id)})`, "kato");
+  if (actor !== "Automation" && TOLD[to]) tellCustomer(claim(id).customerPhone, fill(wording(statusKey(to), statusText(to)), { claim: ref(id) }), "kato");
   note(`${ref(id)}: ${STATUS[before] ?? before} to ${STATUS[to]}. ${summary}`, actor === "Automation" ? "rule" : "action");
 }
 

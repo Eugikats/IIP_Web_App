@@ -3,6 +3,7 @@
 import * as d from "../domain";
 import { actions } from "../actions";
 import { db, extra, note, now, patch, save } from "../store";
+import { fill, wording } from "./messages";
 
 export const STAGES = ["Reported", "Documents", "Review", "Approval", "Offer", "Payment", "Completed"] as const;
 
@@ -61,10 +62,18 @@ export function sendBack(id: string) {
   save();
 }
 
+// The amount or the missing list is part of each key, so wording saved for one is never sent for another.
+export const offerKey = (id: string, amount: number) => `offer:${id}:${amount}`;
+export const offerText = (id: string, amount: number) => `Your claim ${d.ref(id)} is approved. We offer ${money(amount)}. Reply "I accept the offer" to go ahead, or "I do not accept" and a person will call you.`;
+export const paidKey = (id: string, amount: number) => `paid:${id}:${amount}`;
+export const paidText = (id: string, amount: number) => `We have paid ${money(amount)} for claim ${d.ref(id)}, reference {reference}. How was your experience? Reply Good, Okay or Poor.`;
+export const reminderKey = (id: string) => `remind:${id}:${d.missingDocuments(id).map((m) => m.documentType).join(",")}`;
+export const declineKey = (id: string, ground: string) => `decline:${id}:${ground}`;
+
 export function sendOffer(id: string, amount: number) {
   const c = d.claim(id);
   Object.assign(settlement(id), { amount, offerSentAt: now(), disputedAt: undefined });
-  d.tellCustomer(c.customerPhone, `Your claim ${d.ref(id)} is approved. We offer ${money(amount)}. Reply "I accept the offer" to go ahead, or "I do not accept" and a person will call you.`);
+  d.tellCustomer(c.customerPhone, wording(offerKey(id, amount), offerText(id, amount)));
   d.addEvent(id, "settlement.offered", `Offer of ${money(amount)} sent on WhatsApp with the discharge voucher.`);
   note(`${d.ref(id)}: offer of ${money(amount)} sent to ${c.customerName}.`);
   save();
@@ -91,7 +100,7 @@ export function pay(id: string) {
   s.reference = `SIM-${String(Date.now()).slice(-7)}`;
   d.addEvent(id, "settlement.paid", `Payment of ${money(s.amount ?? 0)} confirmed, reference ${s.reference}.`, "Finance");
   d.setStatus(id, "Settled", `Paid ${money(s.amount ?? 0)}.`);
-  d.tellCustomer(d.claim(id).customerPhone, `We have paid ${money(s.amount ?? 0)} for claim ${d.ref(id)}, reference ${s.reference}. How was your experience? Reply Good, Okay or Poor.`);
+  d.tellCustomer(d.claim(id).customerPhone, fill(wording(paidKey(id, s.amount ?? 0), paidText(id, s.amount ?? 0)), { reference: s.reference }));
   save();
 }
 
@@ -111,7 +120,7 @@ export function decline(id: string, letter: string) {
 export function remind(id: string, text?: string) {
   const c = d.claim(id);
   const missing = d.missingDocuments(id).map((m) => m.label);
-  d.tellCustomer(c.customerPhone, text ?? reminderText(id));
+  d.tellCustomer(c.customerPhone, text ?? wording(reminderKey(id), reminderText(id)));
   d.addEvent(id, "customer.reminded", `Asked for: ${missing.join(", ")}.`);
   (extra.reminded ??= {})[id] = now();
   note(`${d.ref(id)}: reminder sent on WhatsApp.`);

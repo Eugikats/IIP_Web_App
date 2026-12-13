@@ -28,6 +28,7 @@ An action that is not simulated yet says so on screen and is listed under "Activ
 ```
 node prototypes/iip-twin/build.mjs
 node prototypes/iip-twin/tools/flows.mjs <screenshot folder>      # claim and policy to the end, approvals, every screen
+node prototypes/iip-twin/tools/messages.mjs <screenshot folder>   # edit, save and send every drafted message
 node prototypes/iip-twin/tools/sandbox.mjs <screenshot folder>    # inside a locked-down frame
 node prototypes/iip-twin/tools/assistant.mjs <screenshot folder>  # assistant calls, with a stand-in for Claude
 ```
@@ -63,6 +64,10 @@ node prototypes/iip-twin/tools/assistant.mjs <screenshot folder>  # assistant ca
 - **Pricing.** Rate proposals an actuary approves, used by new quotes.
 - **Today and the pop-up.** Prepared work waiting for approval, with an optional standing approval for routine
   reminders and renewal notices only. Decisions on claims, cover, price and money always wait for a person.
+- **Edit and save every drafted message** (Today, pop-up, claim, quotes, customer updates, renewal reminders,
+  outreach). Saved wording is what gets sent; editing an approved customer update sends it back for approval.
+  In the product only outreach messages can be edited today. WhatsApp templates still need Meta's approval, so
+  campaign text is not edited per send.
 - **New claim page** with the stage line, one next step and tabs (`twin/flow/ClaimPage.tsx`).
 - The "SLA attention" filter now lists only late and at-risk claims (a bug in the product today).
 

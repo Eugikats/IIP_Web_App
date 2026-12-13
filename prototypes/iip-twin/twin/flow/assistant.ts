@@ -4,6 +4,7 @@
 import * as d from "../domain";
 import { db, extra, note, now, save } from "../store";
 import * as claim from "./claim";
+import { edited, fill, wording } from "./messages";
 import * as pricing from "./pricing";
 import * as quotes from "./quotes";
 
@@ -13,10 +14,11 @@ export type Item = {
   kind: string;
   title: string;
   why: string[];
-  draft?: string;
+  /** What will be sent. `id` is where a person's edit of it is saved. */
+  message?: { id: string; text: string; label?: string; hint?: string };
   people?: string[];
   primary?: string;
-  run?: (draft: string) => void;
+  run?: (text: string) => void;
   path?: string;
   auto?: "reminders" | "renewals";
   example?: string;
@@ -27,8 +29,8 @@ export function setAuto(key: string, on: boolean) { (extra.auto ??= {})[key] = o
 export const done = (): { at: string; text: string; auto?: boolean }[] => (extra.done ??= []);
 export function dismiss(item: Item) { (extra.dismissed ??= {})[item.id] = now(); save(); }
 
-export function perform(item: Item, draft = item.draft ?? "", auto = false) {
-  item.run?.(draft);
+export function perform(item: Item, auto = false) {
+  item.run?.(item.message ? wording(item.message.id, item.message.text) : "");
   (extra.dismissed ??= {})[item.id] = now();
   done().unshift({ at: now(), text: item.title, auto });
   done().length = Math.min(done().length, 30);
@@ -38,7 +40,6 @@ export function perform(item: Item, draft = item.draft ?? "", auto = false) {
 const day = 86_400_000;
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const first = (name: string) => name.split(" ")[0];
-const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "");
 const key = (parts: string[]) => `${parts.length}-${parts.join("").split("").reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)}`;
 
 export function allPolicies() {
@@ -57,11 +58,13 @@ export function items(): Item[] {
   const open = d.claimsList().filter((c) => !claim.finished(c.status));
   const at = (stage: number) => open.filter((c) => claim.stageOf(c.claimId) === stage);
   const path = (id: string) => `/app/claims/${id}`;
+  const perPerson = "Words in {braces} are filled in for each person. Saved wording is used next time too.";
+  const statusNote = (status: string) => ({ id: d.statusKey(status), text: d.statusText(status), label: "The customer is told", hint: "Standard wording for this step: saving it changes it for every claim." });
   const about = (c: any) => `${c.customerName}, ${String(c.productLine).toLowerCase()} claim ${d.ref(c.claimId)}`;
 
   for (const c of at(5)) {
     const s = claim.settlement(c.claimId);
-    out.push({ id: `pay:${c.claimId}`, group: "approve", kind: "Claim payment", title: `Pay ${claim.money(s.amount ?? 0)} to ${c.customerName}`, why: [`${d.ref(c.claimId)}: the customer accepted the offer on ${date(s.acceptedAt!)}.`, "Test run: finance's confirmation is made up."], primary: "Confirm payment made", run: () => claim.pay(c.claimId), path: path(c.claimId) });
+    out.push({ id: `pay:${c.claimId}`, group: "approve", kind: "Claim payment", title: `Pay ${claim.money(s.amount ?? 0)} to ${c.customerName}`, why: [`${d.ref(c.claimId)}: the customer accepted the offer on ${date(s.acceptedAt!)}.`, "Test run: finance's confirmation is made up."], primary: "Confirm payment made", run: () => claim.pay(c.claimId), message: { id: claim.paidKey(c.claimId, s.amount ?? 0), text: claim.paidText(c.claimId, s.amount ?? 0), hint: "{reference} is filled in when the payment is confirmed." }, path: path(c.claimId) });
   }
   for (const c of at(4)) {
     const s = claim.settlement(c.claimId);
@@ -69,13 +72,13 @@ export function items(): Item[] {
     if (s.offerSentAt) continue;
     const a = claim.assessed(c.claimId);
     const net = a ? a.gross - claim.excessOf(a.gross, c.productLine) : 0;
-    out.push({ id: `offer:${c.claimId}`, group: "approve", kind: "Offer", title: a ? `Send an offer of ${claim.money(net)} to ${c.customerName}` : `Set the offer for ${c.customerName}`, why: a ? [`${about(c)} is approved.`, `${claim.money(a.gross)} on ${a.from}, less the sample excess.`] : [`${about(c)} is approved.`, "No document states an amount, so a person has to enter it."], primary: a ? "Send offer" : undefined, run: a ? () => claim.sendOffer(c.claimId, net) : undefined, path: path(c.claimId) });
+    out.push({ id: `offer:${c.claimId}`, group: "approve", kind: "Offer", title: a ? `Send an offer of ${claim.money(net)} to ${c.customerName}` : `Set the offer for ${c.customerName}`, why: a ? [`${about(c)} is approved.`, `${claim.money(a.gross)} on ${a.from}${claim.excessOf(a.gross, c.productLine) ? ", less the sample excess" : ""}.`] : [`${about(c)} is approved.`, "No document states an amount, so a person has to enter it."], primary: a ? "Send offer" : undefined, message: a ? { id: claim.offerKey(c.claimId, net), text: claim.offerText(c.claimId, net) } : undefined, run: a ? () => claim.sendOffer(c.claimId, net) : undefined, path: path(c.claimId) });
   }
   for (const c of at(3).slice(0, 3)) {
-    out.push({ id: `approve:${c.claimId}`, group: "approve", kind: "Claim approval", title: `Approve ${c.customerName}'s ${String(c.productLine).toLowerCase()} claim`, why: [d.ref(c.claimId), `${d.docsOf(c.claimId).length} documents on file, ${d.missingDocuments(c.claimId).length} missing.`, c.status === "Escalated" ? "Escalated to a supervisor." : `Risk: ${String(c.riskLevel).toLowerCase()}.`], primary: "Approve", run: () => claim.approve(c.claimId), path: path(c.claimId) });
+    out.push({ id: `approve:${c.claimId}`, group: "approve", kind: "Claim approval", title: `Approve ${c.customerName}'s ${String(c.productLine).toLowerCase()} claim`, why: [d.ref(c.claimId), `${d.docsOf(c.claimId).length} documents on file, ${d.missingDocuments(c.claimId).length} missing.`, c.status === "Escalated" ? "Escalated to a supervisor." : `Risk: ${String(c.riskLevel).toLowerCase()}.`], primary: "Approve", run: () => claim.approve(c.claimId), message: d.claim(c.claimId)?.customerPhone ? statusNote("ReadyForExport") : undefined, path: path(c.claimId) });
   }
   for (const c of at(2).slice(0, 3)) {
-    out.push({ id: `review:${c.claimId}`, group: "approve", kind: "Ready for review", title: `Send ${c.customerName}'s claim for approval`, why: [`${d.ref(c.claimId)}: every required document is in.`, "Summary and checks are prepared for the approver."], primary: "Send for approval", run: () => claim.sendForApproval(c.claimId), path: path(c.claimId) });
+    out.push({ id: `review:${c.claimId}`, group: "approve", kind: "Ready for review", title: `Send ${c.customerName}'s claim for approval`, why: [`${d.ref(c.claimId)}: every required document is in.`, "Summary and checks are prepared for the approver."], primary: "Send for approval", run: () => claim.sendForApproval(c.claimId), message: d.claim(c.claimId)?.customerPhone && c.status !== "Escalated" ? statusNote("PendingApproval") : undefined, path: path(c.claimId) });
   }
 
   const waiting = at(1).filter((c) => d.claim(c.claimId)?.customerPhone && !(extra.reminded as Record<string, string> | undefined)?.[c.claimId]);
@@ -84,9 +87,9 @@ export function items(): Item[] {
     title: `Remind ${waiting.length} customer${waiting.length === 1 ? "" : "s"} about missing documents`,
     why: [`${waiting.length} claim${waiting.length === 1 ? " is" : "s are"} stopped until documents arrive.`, "Each message names that customer's own missing documents."],
     people: waiting.map((c) => c.customerName),
-    draft: "Hello {name}, to continue your claim {claim} we still need: {documents}. You can send a photo of each here.",
+    message: { id: "bulk:remind", text: "Hello {name}, to continue your claim {claim} we still need: {documents}. You can send a photo of each here.", hint: perPerson },
     primary: "Send on WhatsApp",
-    run: (draft) => waiting.forEach((c) => claim.remind(c.claimId, fill(draft, { name: first(c.customerName), claim: d.ref(c.claimId), documents: d.missingDocuments(c.claimId).map((m) => m.label).join(", ") }))),
+    run: (text) => waiting.forEach((c) => claim.remind(c.claimId, edited(claim.reminderKey(c.claimId)) ? wording(claim.reminderKey(c.claimId), "") : fill(text, { name: first(c.customerName), claim: d.ref(c.claimId), documents: d.missingDocuments(c.claimId).map((m) => m.label).join(", ") }))),
   });
 
   const late = open.filter((c) => c.slaStatus === "Breached" && d.claim(c.claimId)?.customerPhone);
@@ -95,9 +98,9 @@ export function items(): Item[] {
     title: `Update ${late.length} customer${late.length === 1 ? "" : "s"} whose claim is late`,
     why: [`${late.length} claim${late.length === 1 ? " has" : "s have"} passed the service standard.`, "Telling them before they call avoids a complaint."],
     people: late.map((c) => c.customerName),
-    draft: "Hello {name}, your claim {claim} is taking longer than we promised. We are on it and will update you within two working days.",
+    message: { id: "bulk:late", text: "Hello {name}, your claim {claim} is taking longer than we promised. We are on it and will update you within two working days.", hint: perPerson },
     primary: "Send on WhatsApp",
-    run: (draft) => late.forEach((c) => d.tellCustomer(d.claim(c.claimId).customerPhone, fill(draft, { name: first(c.customerName), claim: d.ref(c.claimId) }))),
+    run: (text) => late.forEach((c) => d.tellCustomer(d.claim(c.claimId).customerPhone, fill(text, { name: first(c.customerName), claim: d.ref(c.claimId) }))),
   });
 
   const nowAt = Date.now();
@@ -107,7 +110,7 @@ export function items(): Item[] {
   const counts = renewalMonths();
   const busiest = counts.indexOf(Math.max(...counts));
   const renewal = (list: any[], id: string, title: string, why: string[], draft: string, primary: string, auto?: "renewals") => list.length && out.push({
-    id: `${id}:${key(list.map((p) => p.policyId))}`, group: "approve", kind: "Renewals", title, why, draft, primary, auto, people: list.map((p) => p.customer.fullName),
+    id: `${id}:${key(list.map((p) => p.policyId))}`, group: "approve", kind: "Renewals", title, why, message: { id: `bulk:${id}`, text: draft, hint: perPerson }, primary, auto, people: list.map((p) => p.customer.fullName),
     run: (text) => list.forEach((p) => {
       (extra.renewed ??= {})[p.policyId] = now();
       d.tellCustomer(p.customer.phone, fill(text, { name: first(p.customer.fullName), policy: p.policyNumber, date: date(p.effectiveTo), cover: String(p.productLine).toLowerCase() }));
@@ -122,9 +125,9 @@ export function items(): Item[] {
 
   for (const a of quotes.applications()) {
     const open_ = "/app/quotes";
-    if (a.stage === "quote" && !a.quoteSent && a.value) out.push({ id: `quote:${a.id}`, group: "approve", kind: "Quote", title: `Send ${a.name} a quote of ${claim.money(a.premium)}`, why: [`${a.line}: ${a.what}, insured for ${claim.money(a.value)}.`, `Current rate ${pricing.rateOf(a.line)}%.`], draft: quotes.quoteText(a), primary: "Send quote", run: (text) => { a.quoteSent = true; d.tellCustomer(a.phone, text); save(); }, path: open_ });
-    if (a.stage === "underwriting") out.push({ id: `uw:${a.id}`, group: "approve", kind: "Underwriting", title: `${quotes.recommendation(a).startsWith("Accept") ? "Accept" : "Look at"} ${a.name}'s application`, why: [`${a.line}: ${a.what}.`, `Recommendation: ${quotes.recommendation(a).toLowerCase()}.`], primary: quotes.recommendation(a).startsWith("Accept") ? "Accept" : undefined, run: () => quotes.accept(a), path: open_ });
-    if (a.stage === "issue") out.push({ id: `issue:${a.id}`, group: "approve", kind: "Policy issue", title: `Issue ${a.name}'s policy`, why: [`Premium of ${claim.money(a.premium)} is received.`, "The policy schedule is prepared."], primary: "Issue and send", run: () => quotes.issue(a), path: open_ });
+    if (a.stage === "quote" && !a.quoteSent && a.value) out.push({ id: `quote:${a.id}`, group: "approve", kind: "Quote", title: `Send ${a.name} a quote of ${claim.money(a.premium)}`, why: [`${a.line}: ${a.what}, insured for ${claim.money(a.value)}.`, `Current rate ${pricing.rateOf(a.line)}%.`], message: { id: quotes.quoteKey(a), text: quotes.quoteText(a) }, primary: "Send quote", run: () => quotes.sendQuote(a), path: open_ });
+    if (a.stage === "underwriting") out.push({ id: `uw:${a.id}`, group: "approve", kind: "Underwriting", title: `${quotes.recommendation(a).startsWith("Accept") ? "Accept" : "Look at"} ${a.name}'s application`, why: [`${a.line}: ${a.what}.`, `Recommendation: ${quotes.recommendation(a).toLowerCase()}.`], primary: quotes.recommendation(a).startsWith("Accept") ? "Accept" : undefined, run: () => quotes.accept(a), message: quotes.recommendation(a).startsWith("Accept") ? { id: quotes.acceptKey(a), text: quotes.acceptText(a) } : undefined, path: open_ });
+    if (a.stage === "issue") out.push({ id: `issue:${a.id}`, group: "approve", kind: "Policy issue", title: `Issue ${a.name}'s policy`, why: [`Premium of ${claim.money(a.premium)} is received.`, "The policy schedule is prepared."], primary: "Issue and send", run: () => quotes.issue(a), message: { id: quotes.issueKey(a), text: quotes.issueText, hint: "{policy} and {date} are filled in when it is issued." }, path: open_ });
   }
 
   for (const line of pricing.LINES) {
@@ -138,9 +141,9 @@ export function items(): Item[] {
     title: `Warn ${motor.length} motor customers about heavy rain in Kampala`,
     why: ["A heavy rain warning for the week (example).", "Flooded roads lead to engine damage claims. A warning costs less than the claims."],
     people: motor.map((p: any) => p.customer.fullName),
-    draft: "Hello {name}, heavy rain is expected this week. Please avoid driving through flood water. If your vehicle is affected, message us here before restarting it.",
+    message: { id: "bulk:rain", text: "Hello {name}, heavy rain is expected this week. Please avoid driving through flood water. If your vehicle is affected, message us here before restarting it.", hint: perPerson },
     primary: "Send on WhatsApp",
-    run: (draft) => motor.forEach((p: any) => d.tellCustomer(p.customer.phone, fill(draft, { name: first(p.customer.fullName) }))),
+    run: (text) => motor.forEach((p: any) => d.tellCustomer(p.customer.phone, fill(text, { name: first(p.customer.fullName) }))),
   });
 
   for (const c of open.filter((c) => c.riskLevel === "High").slice(0, 2)) {
@@ -153,5 +156,5 @@ export function items(): Item[] {
 
 /** Carry out whatever has a standing approval. */
 export function runStanding() {
-  for (const item of items()) if (item.auto && autoOn(item.auto)) perform(item, item.draft, true);
+  for (const item of items()) if (item.auto && autoOn(item.auto)) perform(item, true);
 }

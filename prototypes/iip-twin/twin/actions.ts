@@ -1,6 +1,6 @@
 // The portal's actions the twin understands, one line each: method, path, what it does.
 import type { Reply, Request_ } from "./backend";
-import { db, extra, note, now, patch, put, uid } from "./store";
+import { db, extra, note, now, patch, put, uid, save } from "./store";
 import * as d from "./domain";
 import { specimen, specimenBlob } from "./specimens";
 import { answer } from "./claude";
@@ -124,6 +124,8 @@ export const actions: [string, RegExp, (r: Request_) => Reply | null | Promise<R
 
   ["POST", new RegExp(`^${C}/summary$`), withClaim((id) => ok(d.claimSummary(id)))],
 
+  // The queue is every claim's drafts, so what is created on a claim can be reviewed and edited here too.
+  ["GET", /^\/api\/v1\/customer-updates$/, () => ok(queue())],
   ["POST", new RegExp(`^${C}/customer-updates/draft$`), withClaim((id, r) => {
     const c = d.claim(id);
     const reason = r.body.reasonCategory ?? "StatusUpdate";
@@ -168,6 +170,46 @@ export const actions: [string, RegExp, (r: Request_) => Reply | null | Promise<R
     return ok(d.docsOf(id).find((x) => x.documentId === documentId));
   })],
 
+  ["POST", /^\/api\/v1\/retention\/policies\/([^/]+)\/reminders$/, (r) => {
+    const item = get("/api/v1/retention/watch")?.items.find((i: any) => i.policyId === r.params[0]);
+    if (!item) return no("This policy is not on the list.", 404);
+    const reminder = {
+      reminderId: uid(), policyId: item.policyId, policyNumber: item.policyNumber, customerName: item.customerName, expiryBucketDays: item.expiryBucketDays, channel: "WhatsApp",
+      recipient: get(`/api/v1/customers/${item.customerId}`)?.identity?.phone ?? "", status: "PendingApproval", deliveryStatus: null, createdAt: now(), sentAt: null,
+      messageBody: `Hello ${item.customerName.split(" ")[0]}, your ${item.productLine.toLowerCase()} policy ${item.policyNumber} ends in ${item.daysToExpiry} days. Reply RENEW and we will prepare it so you are not left uncovered.`,
+    };
+    (extra.retention ??= {})[item.policyId] = reminder;
+    watched(item.policyId, reminder);
+    note(`${item.customerName}: renewal reminder drafted, waiting for approval.`);
+    return ok(reminder, 201);
+  }],
+  ["POST", /^\/api\/v1\/retention\/reminders\/([^/]+)\/approve-and-send$/, (r) => {
+    const reminder: any = Object.values(extra.retention ?? {}).find((x: any) => x.reminderId === r.params[0]);
+    if (!reminder) return no("This reminder is not in the records.", 404);
+    Object.assign(reminder, { status: "Sent", deliveryStatus: "Delivered", sentAt: now() });
+    d.tellCustomer(reminder.recipient, reminder.messageBody);
+    watched(reminder.policyId, reminder);
+    note(`${reminder.customerName}: renewal reminder sent on WhatsApp.`);
+    return ok(reminder);
+  }],
+  ["POST", /^\/api\/v1\/sales-leads\/outreach\/draft$/, (r) => {
+    const all: any[] = get("/api/v1/sales-leads") ?? [];
+    const wanted = all.filter((l) => !r.body?.leadIds || r.body.leadIds.includes(l.leadId));
+    const fresh = wanted.filter((l) => !l.latestOutreach);
+    fresh.forEach((l) => updateLead(l.leadId, (x) => ({ ...x, latestOutreach: { draftId: uid(), kind: "Introduction", product: x.productFit, insurer: null, status: "Draft", statusLabel: "Waiting for review", createdAt: now(), decidedAt: null, blockedReason: null, text: `Hello ${x.customerName.split(" ")[0]}, you asked us about ${String(x.customerNeed).toLowerCase()}. Would you like a quote this week? Reply STOP to hear no more.` } })));
+    return ok({ drafted: fresh.length, skipped: wanted.length - fresh.length });
+  }],
+  ["PUT", /^\/api\/v1\/sales-leads\/([^/]+)\/outreach\/([^/]+)$/, (r) => ok(updateLead(r.params[0], (l) => ({ ...l, latestOutreach: { ...l.latestOutreach, text: r.body.text, status: "Edited", statusLabel: "Edited, waiting for review" } }))?.latestOutreach)],
+  ["POST", /^\/api\/v1\/sales-leads\/([^/]+)\/outreach\/([^/]+)\/(send|dismiss)$/, (r) => {
+    const [leadId, draftId, what] = r.params;
+    const lead = get(`/api/v1/sales-leads/${leadId}`);
+    if (!lead?.latestOutreach) return no("This message is not in the records.", 404);
+    if (what === "dismiss") { updateLead(leadId, (l) => ({ ...l, latestOutreach: null })); return ok({}); }
+    d.tellCustomer(lead.contactInfo, lead.latestOutreach.text);
+    updateLead(leadId, (l) => ({ ...l, latestOutreach: { ...l.latestOutreach, status: "DemoSent", statusLabel: "Demo send", decidedAt: now() } }));
+    note(`${lead.customerName}: message sent on WhatsApp.`);
+    return ok({ leadId, draftId, status: "DemoSent", statusLabel: "Demo send", reason: null });
+  }],
   ["POST", /^\/api\/v1\/sales-leads$/, (r) => {
     const lead = addLead({ customerName: r.body.customerName ?? r.body.name, phone: r.body.phone ?? r.body.contactInfo, need: r.body.customerNeed ?? r.body.productInterest ?? "Not stated", source: r.body.leadSource ?? "Staff entry" });
     return ok(lead, 201);
@@ -176,6 +218,19 @@ export const actions: [string, RegExp, (r: Request_) => Reply | null | Promise<R
   ["POST", /^\/api\/v1\/sales-leads\/([^/]+)\/notes$/, (r) => ok(updateLead(r.params[0], (l) => ({ ...l, notes: [{ noteId: uid(), text: r.body.text, authorName: "local-admin", at: now() }, ...l.notes] })))],
   ["PUT", /^\/api\/v1\/sales-leads\/([^/]+)\/assignee$/, (r) => ok(updateLead(r.params[0], (l) => ({ ...l, assignedSalesOfficer: r.body.userId, assignedOfficerName: r.body.userId })))],
 ];
+
+function queue() {
+  if (!extra.seededDrafts) {
+    extra.seededDrafts = true;
+    d.claimsList().filter((c) => d.claim(c.claimId)?.customerPhone && d.missingDocuments(c.claimId).length).slice(0, 2)
+      .forEach((c) => draft(c.claimId, "MissingDocuments", `Dear ${c.customerName}, to continue with claim ${d.ref(c.claimId)} we still need: ${d.missingDocuments(c.claimId).map((m) => m.label).join(", ")}.`, "WhatsApp"));
+    save();
+  }
+  return Object.keys(db).filter((k) => k.startsWith("/api/v1/cases/") && k.endsWith("/customer-updates")).flatMap((k) => {
+    const c = d.claim(k.split("/")[4]);
+    return c ? (get(k) ?? []).map((update: any) => ({ update, customerName: c.customerName, customerEmail: c.customerEmail ?? null, customerPhone: c.customerPhone ?? null, policyNumber: c.policyNumber ?? "" })) : [];
+  }).sort((a, b) => b.update.updatedAt.localeCompare(a.update.updatedAt));
+}
 
 function draft(id: string, reason: string, text: string, channel: string) {
   const update = {
@@ -187,11 +242,15 @@ function draft(id: string, reason: string, text: string, channel: string) {
   return update;
 }
 
-function messageActions(status: string) {
+export function messageActions(status: string) {
   const action = (name: string, label: string) => ({ action: name, label, requiredPermission: "ManageCustomerCommunications", reason: null });
   const allowedActions = status === "PendingApproval" ? [action("approveCustomerUpdate", "Approve update"), action("rejectCustomerUpdate", "Reject update")]
     : status === "Approved" ? [action("sendCustomerUpdate", "Send through configured provider")] : [];
   return { allowedActions, blockedActions: [] };
+}
+
+function watched(policyId: string, reminder: any) {
+  patch("/api/v1/retention/watch", (w) => ({ ...w, items: w.items.map((i: any) => (i.policyId === policyId ? { ...i, latestReminderId: reminder.reminderId, latestReminderStatus: reminder.status } : i)) }));
 }
 
 export function updateLead(leadId: string, change: (lead: any) => any) {

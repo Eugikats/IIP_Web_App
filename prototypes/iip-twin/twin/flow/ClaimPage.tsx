@@ -8,7 +8,9 @@ import * as d from "../domain";
 import { specimenUrl } from "../specimens";
 import { db, extra, note, now, save, useActivity } from "../store";
 import * as c from "./claim";
-import { date, Draft, Row, Steps, when, words } from "./ui";
+import { wording } from "./messages";
+import { UpdateMessage } from "./PortalMessages";
+import { date, Draft, Message, Row, Steps, when, words } from "./ui";
 
 const TABS = ["Overview", "Documents", "Messages", "History"] as const;
 const GROUNDS = ["the policy does not cover this kind of loss", "it happened outside the period of cover", "the documents sent do not support it"];
@@ -20,8 +22,8 @@ function NextStep({ id }: { id: string }) {
   const a = c.assessed(id);
   const suggested = a ? Math.round(a.gross - c.excessOf(a.gross, claim.productLine)) : 0;
   const [amount, setAmount] = useState(suggested ? suggested.toLocaleString("en-US") : "");
-  const [reminder, setReminder] = useState(() => (stage === 1 ? c.reminderText(id) : ""));
-  const [letter, setLetter] = useState<string | null>(null);
+  const [ground, setGround] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const value = Number(amount.replace(/[^0-9]/g, ""));
   const missing = d.missingDocuments(id);
   const sheet = d.checklist(id);
@@ -38,57 +40,71 @@ function NextStep({ id }: { id: string }) {
     </GlassCard>
   );
 
-  if (letter !== null) return card("Approver", "Check the decline letter", (
+  const told = (status: string) => (claim.customerPhone ? <Message id={d.statusKey(status)} text={d.statusText(status)} label="The customer is told" hint="Standard wording for this step: saving it changes it for every claim." onEditing={setEditing} /> : null);
+
+  if (ground !== null) return card("Approver", "Check the decline letter", (
     <>
       <label className="block">Why it cannot be paid
-        <select className="mt-1 block w-full rounded-dls-control border border-dls-border-input bg-dls-surface px-3 py-2 text-[13px]" onChange={(e) => setLetter(c.declineLetter(id, e.target.value))}>
+        <select className="mt-1 block w-full rounded-dls-control border border-dls-border-input bg-dls-surface px-3 py-2 text-[13px]" value={ground} onChange={(e) => setGround(e.target.value)}>
           {GROUNDS.map((g) => <option key={g} value={g}>{g[0].toUpperCase() + g.slice(1)}</option>)}
         </select>
       </label>
-      <Draft label="Letter to the customer" value={letter} onChange={setLetter} />
+      <Message id={c.declineKey(id, ground)} text={c.declineLetter(id, ground)} label="Letter to the customer" onEditing={setEditing} />
     </>
-  ), <><Button variant="primary" onClick={() => { c.decline(id, letter); setLetter(null); }}>Approve and send</Button><Button variant="ghost" onClick={() => setLetter(null)}>Cancel</Button></>);
+  ), <><Button variant="primary" disabled={editing} onClick={() => c.decline(id, wording(c.declineKey(id, ground), c.declineLetter(id, ground)))}>Approve and send</Button><Button variant="ghost" onClick={() => setGround(null)}>Cancel</Button></>);
 
-  const declineButton = <Button variant="ghost" onClick={() => setLetter(c.declineLetter(id, GROUNDS[0]))}>Decline</Button>;
+  const declineButton = <Button variant="ghost" onClick={() => setGround(GROUNDS[0])}>Decline</Button>;
 
   if (stage === 1) return card("Claims officer", `Get ${missing.length} missing document${missing.length === 1 ? "" : "s"}`, (
     <>
       <p className="m-0">Still needed: {missing.map((m) => m.label).join(", ")}. The claim moves on by itself once they arrive.</p>
       {reminded && <p className="m-0 mt-1">Reminder sent {when(reminded)}.</p>}
-      <Draft value={reminder} onChange={setReminder} />
+      <Message id={c.reminderKey(id)} text={c.reminderText(id)} onEditing={setEditing} />
     </>
-  ), <><Button variant="primary" onClick={() => c.remind(id, reminder)}>{reminded ? "Send again" : "Send reminder"}</Button><Button variant="secondary" onClick={() => c.receiveMissing(id)}>Test: customer sends them</Button>{declineButton}</>);
+  ), <><Button variant="primary" disabled={editing} onClick={() => c.remind(id)}>{reminded ? "Send again" : "Send reminder"}</Button><Button variant="secondary" onClick={() => c.receiveMissing(id)}>Test: customer sends them</Button>{declineButton}</>);
 
   if (stage === 2) return card("Claims officer", "Check the evidence and send for approval", (
     <ul className="m-0 list-none p-0">
       <li>{sheet.requiredReceived} of {sheet.requiredTotal} required documents received.</li>
       <li>Risk: {String(claim.riskLevel).toLowerCase()}. Service standard: {words(sla).toLowerCase()}.</li>
       <li>{a ? `${c.money(a.gross)} stated on ${a.from}.` : "No document states an amount yet."}</li>
+      {!escalated && <li>{told("PendingApproval")}</li>}
     </ul>
-  ), <><Button variant="primary" onClick={() => c.sendForApproval(id)}>Send for approval</Button>{declineButton}</>);
+  ), <><Button variant="primary" disabled={editing} onClick={() => c.sendForApproval(id)}>Send for approval</Button>{declineButton}</>);
 
   if (stage === 3) return card("Approver", escalated ? "Decide this escalated claim" : "Approve this claim", (
-    <p className="m-0">{sheet.requiredReceived} of {sheet.requiredTotal} required documents received. {a ? `Assessed at ${c.money(a.gross)}.` : "No amount is stated."} The summary and evidence are on the tabs below.</p>
-  ), <><Button variant="primary" onClick={() => c.approve(id)}>Approve</Button><Button variant="secondary" onClick={() => c.sendBack(id)}>Send back</Button>{declineButton}</>);
+    <>
+      <p className="m-0">{sheet.requiredReceived} of {sheet.requiredTotal} required documents received. {a ? `Assessed at ${c.money(a.gross)}.` : "No amount is stated."} The summary and evidence are on the tabs below.</p>
+      {told("ReadyForExport")}
+    </>
+  ), <><Button variant="primary" disabled={editing} onClick={() => c.approve(id)}>Approve</Button><Button variant="secondary" onClick={() => c.sendBack(id)}>Send back</Button>{declineButton}</>);
 
   if (stage === 4) {
     if (s.offerSentAt && !s.disputedAt) return card("Customer", `Waiting for ${claim.customerName} to accept ${c.money(s.amount!)}`, (
-      <p className="m-0">Sent {when(s.offerSentAt)}. They can reply on WhatsApp, or you can record a signed discharge voucher.</p>
-    ), <><Button variant="primary" onClick={() => c.acceptOffer(id, "signed voucher")}>Record signed voucher</Button><Button variant="ghost" onClick={() => c.sendOffer(id, s.amount!)}>Send again</Button></>);
+      <>
+        <p className="m-0">Sent {when(s.offerSentAt)}. They can reply on WhatsApp, or you can record a signed discharge voucher.</p>
+        <Message id={c.offerKey(id, s.amount!)} text={c.offerText(id, s.amount!)} label="Offer message, used if you send it again" onEditing={setEditing} />
+      </>
+    ), <><Button variant="primary" onClick={() => c.acceptOffer(id, "signed voucher")}>Record signed voucher</Button><Button variant="ghost" disabled={editing} onClick={() => c.sendOffer(id, s.amount!)}>Send again</Button></>);
     return card("Claims officer", s.disputedAt ? "The offer was not accepted" : "Send the settlement offer", (
       <>
         {s.disputedAt && <p className="m-0 mb-2">Call the customer, then send a new offer.</p>}
         <label className="block">Amount offered (UGX)
           <input className="mt-1 block w-48 rounded-dls-control border border-dls-border-input bg-dls-surface px-3 py-2 text-[13px]" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Enter the amount" />
         </label>
-        <p className="m-0 mt-1 text-[12px] text-dls-text-muted">{a ? `Worked out as ${c.money(a.gross)} on ${a.from}, less the sample excess of ${c.money(c.excessOf(a.gross, claim.productLine))}.` : "No document states an amount, so it is yours to enter."} The discharge voucher goes with it.</p>
+        <p className="m-0 mt-1 text-[12px] text-dls-text-muted">{a ? `Worked out as ${c.money(a.gross)} on ${a.from}${c.excessOf(a.gross, claim.productLine) ? `, less the sample excess of ${c.money(c.excessOf(a.gross, claim.productLine))}` : ""}.` : "No document states an amount, so it is yours to enter."} The discharge voucher goes with it.</p>
+        {value > 0 && <Message id={c.offerKey(id, value)} text={c.offerText(id, value)} onEditing={setEditing} />}
+        {value > 0 && !wording(c.offerKey(id, value), c.offerText(id, value)).includes(value.toLocaleString("en-US")) && <p role="status" className="m-0 mt-1 text-[12px] text-dls-warning-text">Your wording no longer states {c.money(value)}, the amount that will be recorded.</p>}
       </>
-    ), <Button variant="primary" disabled={!value} onClick={() => c.sendOffer(id, value)}>Send offer on WhatsApp</Button>);
+    ), <Button variant="primary" disabled={!value || editing} onClick={() => c.sendOffer(id, value)}>Send offer on WhatsApp</Button>);
   }
 
   if (stage === 5) return card("Finance", `Pay ${c.money(s.amount ?? 0)}`, (
-    <p className="m-0">The customer accepted {when(s.acceptedAt!)}. In the product, finance pays in its own system and the reference comes back here. This test makes one up.</p>
-  ), <Button variant="primary" onClick={() => c.pay(id)}>Confirm payment made</Button>);
+    <>
+      <p className="m-0">The customer accepted {when(s.acceptedAt!)}. In the product, finance pays in its own system and the reference comes back here. This test makes one up.</p>
+      <Message id={c.paidKey(id, s.amount ?? 0)} text={c.paidText(id, s.amount ?? 0)} hint="{reference} is filled in when the payment is confirmed." onEditing={setEditing} />
+    </>
+  ), <Button variant="primary" disabled={editing} onClick={() => c.pay(id)}>Confirm payment made</Button>);
 
   const days = s.paidAt ? Math.max(0, Math.round((Date.parse(s.paidAt) - Date.parse(claim.createdAt)) / 86_400_000)) : null;
   return card("", s.paidAt ? `Paid ${c.money(s.amount ?? 0)}. This claim is complete.` : s.declined ? "Declined and closed" : `This claim is ${d.STATUS[claim.status].toLowerCase()}`, (
@@ -170,7 +186,7 @@ export default function ClaimPage() {
 
       {tab === "Messages" && (
         <div className="mt-4 max-w-2xl">
-          {drafts.filter((u) => u.status !== "Sent").map((u) => <p key={u.updateId} className="m-0 mb-2 text-[13px] text-dls-text-secondary">Drafted, not sent: {u.messageBody}</p>)}
+          {drafts.filter((u) => u.status === "PendingApproval" || u.status === "Approved").map((u) => <UpdateMessage key={u.updateId} id={u.updateId} fallback={u.messageBody} label="Drafted, not sent" />)}
           {!chat?.messages.length && <p className="text-[13px] text-dls-text-muted">No messages with this customer yet.</p>}
           {chat?.messages.map((m: any, i: number) => <p key={i} className={`tw-line ${m.from === "customer" ? "tw-line-in" : ""}`}>{m.doc ? `[${m.doc.label}] ` : ""}{m.text}<time>{when(m.at)}</time></p>)}
           <Draft label="Write to the customer on WhatsApp" value={message} onChange={setMessage} />

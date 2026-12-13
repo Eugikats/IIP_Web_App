@@ -105,5 +105,6 @@
 .tw-bars b { font-weight: 600; color: #0b1640; }
 .tw-bars i { display: block; width: 100%; min-height: 2px; background: #cbd5e1; }
 .tw-bars i[data-top="true"] { background: #1769ff; }
-.tw-pop { position: fixed; right: 16px; bottom: 120px; z-index: 110; width: min(340px, calc(100vw - 32px)); padding: 16px; border: 1px solid #d1d5db; border-radius: 16px; background: #fff; box-shadow: 0 12px 32px rgb(15 23 42 / 0.16); }
+.tw-pop { position: fixed; right: 16px; bottom: 120px; z-index: 110; width: min(340px, calc(100vw - 32px)); padding: 16px; border: 1px solid #d1d5db; border-radius: 16px; background: #fff; box-shadow: 0 12px 32px rgb(15 23 42 / 0.16); max-height: calc(100vh - 160px); overflow-y: auto; }
+.tw-message { margin-top: 10px; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; background: #f9fafb; }
 .tw-narrow { max-width: 640px; }

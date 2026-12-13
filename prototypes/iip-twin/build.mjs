@@ -61,6 +61,8 @@ const shim = (name) => path.join(here, "shims", name);
 const plugin = {
   name: "portal",
   setup(build) {
+    // The changes to the portal's screens use the twin's message box.
+    build.onResolve({ filter: /^@twin\/messages$/ }, () => ({ path: path.join(here, "twin/flow/PortalMessages.tsx") }));
     build.onResolve({ filter: /^virtual:routes$/ }, () => ({ path: "routes", namespace: "virtual" }));
     build.onLoad({ filter: /.*/, namespace: "virtual" }, () => ({ contents: generated, loader: "tsx", resolveDir: portal }));
     build.onResolve({ filter: /^next\/(link|navigation|image|dynamic|headers)$/ }, (a) => ({ path: shim(`next-${a.path.slice(5)}.tsx`) }));
