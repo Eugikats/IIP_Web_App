@@ -35,12 +35,12 @@ export default function PopUp({ quiet }: { quiet: boolean }) {
   if (!item || quiet || pathname === "/app/today" || pathname === item.path || !assistant.items().some((i) => i.id === item.id)) return null;
   return (
     <div className="tw-pop" role="status" aria-label="The assistant has something ready">
-      <div className="text-[12px] text-dls-text-muted">Prepared for you</div>
-      <div className="mt-0.5 text-[14px] font-bold text-dls-text-primary">{item.title}</div>
-      <p className="m-0 mt-1 text-[12.5px] text-dls-text-secondary">{item.why[0]}</p>
-      {item.message && <Message key={item.id} {...item.message} onEditing={setEditing} />}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button variant="primary" disabled={editing} onClick={() => { assistant.perform(item); setItem(null); }}>{item.primary}</Button>
+      <div className="tw-pop-label text-[12px] text-dls-text-muted">Prepared for you</div>
+      <div className="tw-pop-title mt-0.5 text-[14px] font-bold text-dls-text-primary">{item.title}</div>
+      <p className="tw-pop-detail m-0 mt-1 text-[12.5px] text-dls-text-secondary">{item.why[0]}</p>
+      {item.message && <div className="tw-pop-detail"><Message key={item.id} {...item.message} onEditing={setEditing} /></div>}
+      <div className="tw-pop-actions mt-3 flex flex-wrap gap-2">
+        <Button variant="primary" className="tw-pop-detail" disabled={editing} onClick={() => { assistant.perform(item); setItem(null); }}>{item.primary}</Button>
         <Button variant="secondary" onClick={() => { setItem(null); navigate("/app/today"); }}>Review</Button>
         <Button variant="ghost" onClick={() => setItem(null)}>Later</Button>
       </div>

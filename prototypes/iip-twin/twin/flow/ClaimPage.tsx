@@ -22,7 +22,7 @@ function PackButton({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
   return (
-    <div className="ml-auto text-right">
+    <div className="sm:ml-auto sm:text-right">
       <Button variant="secondary" disabled={busy} onClick={() => { setBusy(true); void pack.download(id).then(setSaid).finally(() => setBusy(false)); }}>Download claim pack</Button>
       {said && <p role="status" className="m-0 mt-1 text-[12px] text-dls-text-muted">{said}</p>}
     </div>
@@ -75,7 +75,7 @@ function NextStep({ id }: { id: string }) {
       <p className="m-0">Still needed: {missing.map((m) => m.label).join(", ")}. The claim moves on by itself once they arrive.</p>
       {form.needsForm(id) && (
         <p className="m-0 mt-1">The claim form is filled in on the customer's secure link, not sent as a document.{" "}
-          <button type="button" className="border-0 bg-transparent p-0 text-dls-primary underline dls-focus-outline" onClick={() => window.dispatchEvent(new CustomEvent("tw-form", { detail: id }))}>See what they see</button>
+          <button type="button" className="tw-inline border-0 bg-transparent p-0 text-dls-primary underline dls-focus-outline" onClick={() => window.dispatchEvent(new CustomEvent("tw-form", { detail: id }))}>See what they see</button>
         </p>
       )}
       {reminded && <p className="m-0 mt-1">Reminder sent {when(reminded)}.</p>}

@@ -33,6 +33,7 @@ node prototypes/iip-twin/build.mjs
 node prototypes/iip-twin/tools/flows.mjs <screenshot folder>      # claim and policy to the end, approvals, every screen
 node prototypes/iip-twin/tools/messages.mjs <screenshot folder>   # edit, save and send every drafted message
 node prototypes/iip-twin/tools/sandbox.mjs <screenshot folder>    # inside a locked-down frame
+node prototypes/iip-twin/tools/mobile.mjs <screenshot folder> 390 # every screen as a phone: fit and tap targets
 node prototypes/iip-twin/tools/assistant.mjs <screenshot folder>  # assistant calls, with a stand-in for Claude
 ```
 
@@ -80,6 +81,11 @@ node prototypes/iip-twin/tools/assistant.mjs <screenshot folder>  # assistant ca
   the claim and policy and asks only for the rest, by class of insurance. The product's claimant link
   (`ClaimLinkPolicy`, 24 hours, single use) takes documents today but has no claim form. The questions in
   `twin/flow/form.ts` are a first draft and need the insurer's own form before porting.
+- **Works on a phone** (checked at 320, 390 and 768 pixels): tables become one card per row, touch targets are
+  44px, the stage line shows numbers with the current step named, Today's buttons sit under the words, the quotes
+  page shows the list and then one record, and the pop-up is one short bar that opens Today without sending.
+  `twin/mobile.css` and `twin/mobile.ts` hold the rules that apply to the portal's own screens; porting means
+  putting them into the portal's table and control components. Real handsets have not been tried.
 - **Download claim pack** sits on the claim's next step. The product offers the pack on its current claim page
   (`ClaimsPackDownload`).
 

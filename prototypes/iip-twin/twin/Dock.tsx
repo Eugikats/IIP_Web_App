@@ -131,13 +131,14 @@ export default function Dock() {
   const [map, setMap] = useState(false);
   const [viewed, setViewed] = useState<Viewed | null>(null);
   const [full, setFull] = useState(false);
+  const [controls, setControls] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle("tw-with-phone", phone);
     window.dispatchEvent(new Event("resize"));
   }, [phone]);
-  useEffect(() => { setMap(false); }, [pathname]);
+  useEffect(() => { setMap(false); setControls(false); }, [pathname]);
   useEffect(() => {
     const show = (e: Event) => setViewed((e as CustomEvent<Viewed>).detail);
     const open = (e: Event) => setPreview((e as CustomEvent<string>).detail);
@@ -158,11 +159,12 @@ export default function Dock() {
 
   return (
     <>
-      <nav className="tw-dock" aria-label="Twin controls">
+      <nav className="tw-dock" aria-label="Twin controls" data-open={controls}>
         <span>Digital twin</span>
-        <button type="button" aria-pressed={phone} onClick={() => setPhone(!phone)}>WhatsApp</button>
-        <button type="button" aria-pressed={map} onClick={() => setMap(!map)}>Activity</button>
+        <button type="button" aria-pressed={phone} onClick={() => { setControls(false); setPhone(!phone); }}>WhatsApp</button>
+        <button type="button" aria-pressed={map} onClick={() => { setControls(false); setMap(!map); }}>Activity</button>
         <button type="button" onClick={() => { navigate("/app/today"); reset(); }} title="Clear your test changes">Start again</button>
+        <button type="button" className="tw-dock-toggle" aria-expanded={controls} onClick={() => setControls(!controls)}>{controls ? "Close" : "Twin"}</button>
       </nav>
       {phone && <Phone close={() => setPhone(false)} view={setViewed} />}
       {map && <Activity close={() => setMap(false)} />}

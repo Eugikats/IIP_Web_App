@@ -11,7 +11,7 @@ function Prepared({ item, lead }: { item: assistant.Item; lead: boolean }) {
   return (
     <GlassCard className="!p-4" data-testid="prepared-item">
       <div className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
           <div className="text-[12px] text-dls-text-muted">{item.kind}</div>
           <div className="mt-0.5 text-[15px] font-bold text-dls-text-primary">{item.title}</div>
           <ul className="m-0 mt-1 list-none p-0 text-[13px] text-dls-text-secondary">

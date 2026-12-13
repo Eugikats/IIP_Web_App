@@ -1,0 +1,61 @@
+/* Phone rules, from DESIGN.md and the responsive reflow contract: no sideways scrolling from 320px, touch targets of
+   44px, tables that become cards. Kept apart from twin.css so they can be carried into the product. */
+.tw-dock .tw-dock-toggle { display: none; }
+
+@media (max-width: 767px) {
+  #portal button:not(.tw-inline), #portal select, #portal input:not([type="checkbox"]):not([type="radio"]), #portal [role="tab"],
+  #portal a[class*="rounded-dls-control"], .tw-pop button, .tw-phone button, .tw-over button, .tw-phone input, .tw-phone select { min-height: 44px; }
+  #portal button:not(.tw-inline), .tw-pop button, .tw-phone button, .tw-over button { min-width: 44px; }
+  /* Under 16px an iPhone zooms the page when a field is tapped. */
+  #portal input:not([type="checkbox"]):not([type="radio"]), #portal select, #portal textarea,
+  .tw-phone input, .tw-phone select, .tw-fields input, .tw-fields select, .tw-fields textarea { font-size: 16px; }
+  #portal input[type="checkbox"], .tw-fields input[type="checkbox"] { width: 20px; height: 20px; }
+  #portal label:has(> input[type="checkbox"]), .tw-fields .tw-check { min-height: 44px; }
+  #portal nav[aria-label*="readcrumb" i] a { display: inline-flex; min-height: 44px; align-items: center; }
+  #portal .grid > * { min-width: 0; }
+  #portal table[data-cards] td a { display: inline-flex; min-height: 44px; align-items: center; }
+
+  /* The assistant's pop-up is one short bar: what is ready and a way to open it. */
+  .tw-pop { left: 12px; right: 12px; bottom: 132px; z-index: 40; width: auto; padding: 8px 8px 8px 12px; border-radius: 12px; display: flex; align-items: center; gap: 8px; }
+  .tw-pop .tw-pop-detail, .tw-pop > .tw-pop-label { display: none; }
+  .tw-pop > .tw-pop-title { flex: 1; min-width: 0; margin: 0; font-size: 13px; }
+  .tw-pop > .tw-pop-actions { flex: none; flex-wrap: nowrap; margin: 0; gap: 0; }
+
+  /* The twin's own controls fold into one button so they do not sit on the page. */
+  .tw-dock { z-index: 40; right: 12px; bottom: 76px; padding: 4px; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 24px); }
+  .tw-dock > span { display: none; }
+  .tw-dock .tw-dock-toggle { display: inline-block; min-height: 44px; min-width: 56px; }
+  .tw-dock button { min-height: 44px; }
+  .tw-dock:not([data-open="true"]) > button:not(.tw-dock-toggle) { display: none; }
+  .tw-over { padding: 8px; }
+  .tw-dock[data-open="true"] { z-index: 41; }
+  /* Room at the end of a page so nothing stays hidden behind what floats over it. */
+  #portal main { padding-bottom: 72px; }
+  #root:has(.tw-pop) #portal main { padding-bottom: 150px; }
+}
+
+@media (max-width: 899px) {
+  .tw-track li { min-width: 0; }
+}
+
+@media (max-width: 599px) {
+  .tw-phone { width: 100%; border-left: 0; }
+
+  /* Seven steps fit the screen as numbers, with only the current one named. */
+  .tw-track li span { display: none; }
+  .tw-track li[data-state="now"] { flex: 3 1 0; }
+  .tw-track li[data-state="now"] span { display: block; }
+
+  /* A table becomes one card per row, each value beside its column name (mobile.ts adds the names). */
+  #portal table[data-cards] { display: block; width: 100% !important; min-width: 0 !important; }
+  #portal table[data-cards] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #portal table[data-cards] tbody { display: block; }
+  #portal table[data-cards] tr { display: block; padding: 10px 14px; border-bottom: 1px solid #e5e7eb; }
+  #portal table[data-cards] td { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 12px; padding: 4px 0 !important; border: 0 !important; width: auto !important; min-width: 0 !important; max-width: none !important; height: auto !important; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  #portal table[data-cards] td::before { content: attr(data-label); grid-column: 1; grid-row: 1; color: #6b7280; font-size: 12px; font-weight: 400; }
+  #portal table[data-cards] td > * { grid-column: 2; min-width: 0; justify-self: start; max-width: 100%; }
+  #portal table[data-cards] td:first-child, #portal table[data-cards] td[data-label=""], #portal table[data-cards] td[colspan] { display: block; }
+  #portal table[data-cards] td:first-child::before, #portal table[data-cards] td[data-label=""]::before, #portal table[data-cards] td[colspan]::before { display: none; }
+  #portal table[data-cards] td:first-child { font-weight: 600; }
+  #portal table[data-cards] td:empty { display: none; }
+}

@@ -86,6 +86,7 @@ export default function QuotesPage() {
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "+2567", line: "Motor", what: "", value: "" });
   const chosen = list.find((a) => a.id === id) ?? list[0];
+  const picked = list.some((a) => a.id === id);
   return (
     <div className="mx-auto max-w-5xl">
       <SectionHeader eyebrow="Sales and underwriting" title="Quotes and policies" sub="One line from enquiry to issued policy, with the next step shown for each." action={<Button variant="secondary" onClick={() => setAdding(!adding)}>{adding ? "Close" : "New enquiry"}</Button>} />
@@ -101,8 +102,8 @@ export default function QuotesPage() {
           </form>
         </GlassCard>
       )}
-      <div className="grid gap-4 md:grid-cols-[260px_minmax(0,1fr)]">
-        <ul className="m-0 list-none p-0">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[260px_minmax(0,1fr)]">
+        <ul className={`m-0 list-none p-0 ${picked ? "hidden md:block" : ""}`}>
           {list.map((a) => (
             <li key={a.id}>
               <button type="button" className="tw-row dls-focus-outline" aria-current={a.id === chosen?.id} onClick={() => setId(a.id)}>
@@ -113,7 +114,8 @@ export default function QuotesPage() {
           ))}
         </ul>
         {chosen && (
-          <div>
+          <div className={picked ? "" : "hidden md:block"}>
+            <Button variant="ghost" className="mb-2 md:!hidden" onClick={() => setId("")}>Back to all applications</Button>
             <GlassCard className="mb-3 !p-3"><Steps labels={q.POLICY_STAGES} at={q.stageIndex(chosen.stage)} done={chosen.stage === "issued"} /></GlassCard>
             <GlassCard className="!border-dls-primary !p-5">
               <div className="text-[12px] text-dls-text-muted">{chosen.stage === "issued" || chosen.stage === "declined" ? "Finished" : "Next step"}</div>

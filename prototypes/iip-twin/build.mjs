@@ -129,7 +129,7 @@ for (const file of [path.join(portal, "app/globals.css"), path.join(portal, "app
   css += `\n/* ${posix(path.relative(portal, file))} */\n${out.css}`;
 }
 for (const file of publicFiles) css = css.split(`url(/${file}`).join(`url(assets/${file}`).split(`url("/${file}`).join(`url("assets/${file}`);
-fs.writeFileSync(path.join(dist, "app.css"), css + "\n" + fs.readFileSync(path.join(here, "twin/twin.css"), "utf8"));
+fs.writeFileSync(path.join(dist, "app.css"), css + "\n" + fs.readFileSync(path.join(here, "twin/twin.css"), "utf8") + fs.readFileSync(path.join(here, "twin/mobile.css"), "utf8"));
 
 for (const file of publicFiles) {
   fs.mkdirSync(path.dirname(path.join(dist, "assets", file)), { recursive: true });
