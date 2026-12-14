@@ -7,6 +7,7 @@ import { useActivity } from "../store";
 import { LINES } from "./pricing";
 import * as s from "./setup";
 import { Files, WhatsApp } from "./SetupConnect";
+import { FraudReview } from "./SetupFraud";
 import { ProductReview, RulesReview, Summary } from "./SetupReview";
 import { Steps } from "./ui";
 import * as voice from "./voice";
@@ -19,7 +20,8 @@ function Business() {
   const rows: [string, string | undefined][] = [["Company", state.name], ["Insures", state.lines?.map((l) => LINE_NAMES[l]).join(", ")], ["Kind of business", state.kind], ["Biggest job today", state.goal]];
   return (
     <div data-testid="business">
-      <div className="tw-head"><div><h2>Your business</h2><p>This fills in as we talk. After this you give me your documents, check what I found, and connect WhatsApp.</p></div></div>
+      <div className="tw-head"><div><h2>Your business</h2><p>This fills in as we talk. After this you give me your folder, check what I found, and connect WhatsApp.</p></div></div>
+      {state.name && <div className="tw-seen" aria-label="What customers will see"><span>What customers will see</span><strong>{state.name}</strong><p>Hello, this is Kato from {state.name}. How can I help you today?</p></div>}
       <dl className="tw-summary">{rows.map(([k, v]) => <div key={k} data-empty={!v}><dt>{k}</dt><dd>{v ?? "Not yet"}</dd></div>)}</dl>
     </div>
   );
@@ -35,6 +37,7 @@ function Choices({ busy, send }: { busy: boolean; send: (text: string) => void }
       <Button variant="primary" disabled={!picked.length || busy} onClick={() => send(picked.map((l) => (l === "Agriculture" ? "Farm" : l)).join(", "))}>Continue</Button>
     </div>
   );
+  if (asked === "name") return <div className="tw-quick"><button type="button" onClick={() => { state.papersFirst = true; s.heard("Here is my company folder"); s.carryOn(); }}>Use my company folder instead</button></div>;
   const options = asked === "kind" ? s.KINDS : asked === "goal" ? Object.keys(s.GOALS) : asked === "decide" ? state.decisions.find((x) => x.chosen === undefined)!.options.map((o) => o.label) : [];
   if (!options.length) return null;
   const decision = asked === "decide" ? state.decisions.find((x) => x.chosen === undefined)! : null;
@@ -74,10 +77,10 @@ export default function SetupPage() {
   }, [state.talk.length, aloud]);
 
   const products = state.products;
-  const reviewing = ["decide", "review", "whatsapp", "live", "done"].includes(asked);
+  const reviewing = ["decide", "review", "fraud", "whatsapp", "live", "done"].includes(asked);
   const next = products.find((p) => !p.approved);
   const deciding = state.decisions.find((x) => x.chosen === undefined)?.id;
-  const auto = asked === "decide" ? (deciding?.startsWith("excess:") ? deciding.slice(7) : "rules") : asked === "review" ? (next?.line ?? "rules") : asked === "whatsapp" ? "whatsapp" : "summary";
+  const auto = asked === "decide" ? (deciding?.startsWith("excess:") ? deciding.slice(7) : "rules") : asked === "review" ? (next?.line ?? "rules") : asked === "fraud" ? "fraud" : asked === "whatsapp" ? "whatsapp" : "summary";
   const view = reviewing ? state.view ?? auto : "";
   useEffect(() => { const strip = canvas.current?.querySelector<HTMLElement>(".tw-setup-tabs"); const tab = strip?.querySelector<HTMLElement>('[aria-selected="true"]'); if (strip && tab) strip.scrollLeft = tab.offsetLeft - 14; canvas.current?.scrollTo({ top: 0 }); if (window.innerWidth < 900) window.scrollTo(0, 0); }, [view, asked]);
 
@@ -107,7 +110,7 @@ export default function SetupPage() {
     voice.say(state.talk.filter((t) => t.from === "guide").at(-1)?.text ?? s.prompt());
   }
 
-  const tabs = [...products.map((p) => ({ key: p.line, label: LINE_NAMES[p.line], ok: !!p.approved })), { key: "rules", label: "Rules and messages", ok: !!state.rulesApproved }, ...(s.stageOf(asked) >= 3 ? [{ key: "whatsapp", label: "WhatsApp", ok: !!state.whatsapp.done }, { key: "summary", label: "Summary", ok: !!state.live }] : [])];
+  const tabs = [...products.map((p) => ({ key: p.line, label: LINE_NAMES[p.line], ok: !!p.approved })), { key: "rules", label: "Rules and messages", ok: !!state.rulesApproved }, ...(s.stageOf(asked) >= 3 ? [{ key: "fraud", label: "Fraud checks", ok: !!state.fraudApproved }] : []), ...(s.stageOf(asked) >= 4 ? [{ key: "whatsapp", label: "WhatsApp", ok: !!state.whatsapp.done }, { key: "summary", label: "Summary", ok: !!state.live }] : [])];
   const product = products.find((p) => p.line === view);
 
   return (
@@ -148,6 +151,7 @@ export default function SetupPage() {
           {!reviewing && (s.stageOf(asked) === 0 ? <Business /> : <Files />)}
           {product && <ProductReview key={product.line} p={product} />}
           {view === "rules" && <RulesReview />}
+          {view === "fraud" && <FraudReview />}
           {view === "whatsapp" && <WhatsApp />}
           {view === "summary" && <Summary />}
           {reviewing && <p className="tw-part-hint tw-end">{state.by === "simple" ? "Read by the simple reader, because Claude is not available here. " : state.by === "claude" ? "Read by Claude. " : ""}<button type="button" className="tw-inline border-0 bg-transparent p-0 underline dls-focus-outline" onClick={() => s.startOver()}>Start the set-up again</button></p>}

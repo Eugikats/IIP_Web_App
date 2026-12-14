@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { GlassCard, SectionHeader } from "@/components/iip/Primitives";
 import { Button } from "@/components/ui/Button";
-import { useActivity } from "../store";
+import { extra, useActivity } from "../store";
 import { allPolicies, monthName, renewalMonths } from "./assistant";
 import { money } from "./claim";
 import * as p from "./pricing";
@@ -38,7 +38,7 @@ export default function PricingPage() {
   const top = Math.max(...months, 1);
   return (
     <div className="mx-auto max-w-4xl">
-      <SectionHeader eyebrow="Actuarial" title="Pricing" sub="How each class is performing, and the rate new quotes use. Sample experience figures: the product holds no premium or payment data yet." />
+      <SectionHeader eyebrow="Actuarial" title="Pricing" sub={`How each class is performing, and the rate new quotes use.${extra.book ? " From your own register and the claims paid here." : " Sample experience figures: the product holds no premium or payment data yet."}`} />
       <div className="grid gap-3 md:grid-cols-2">{p.LINES.map((line) => <Line key={line} line={line} />)}</div>
       <GlassCard className="mt-4 !p-4">
         <h2 className="m-0 text-[15px] font-bold text-dls-text-primary">When cover ends</h2>

@@ -9,6 +9,7 @@ import * as pricing from "./pricing";
 import * as quotes from "./quotes";
 import { callBackFor, callBacks } from "./officer";
 import { stillNeeded } from "./form";
+import { stopped } from "./fraud";
 
 export type Item = {
   id: string;
@@ -71,7 +72,7 @@ export function items(): Item[] {
 
   for (const c of at(5)) {
     const s = claim.settlement(c.claimId);
-    out.push({ id: `pay:${c.claimId}`, group: "approve", kind: "Claim payment", title: `Pay ${claim.money(s.amount ?? 0)} to ${c.customerName}`, why: [`${d.ref(c.claimId)}: the customer accepted the offer on ${date(s.acceptedAt!)}.`, "Test run: finance's confirmation is made up."], primary: "Confirm payment made", run: () => claim.pay(c.claimId), message: { id: claim.paidKey(c.claimId, s.amount ?? 0), text: claim.paidText(c.claimId, s.amount ?? 0), hint: "{reference} is filled in when the payment is confirmed." }, path: path(c.claimId) });
+    out.push({ id: `pay:${c.claimId}`, group: "approve", kind: "Claim payment", title: `Pay ${claim.money(s.amount ?? 0)} to ${c.customerName}`, why: [`${d.ref(c.claimId)}: the customer accepted the offer on ${date(s.acceptedAt!)}.`, "Finance confirms it in its own system."], primary: "Confirm payment made", run: () => claim.pay(c.claimId), message: { id: claim.paidKey(c.claimId, s.amount ?? 0), text: claim.paidText(c.claimId, s.amount ?? 0), hint: "{reference} is filled in when the payment is confirmed." }, path: path(c.claimId) });
   }
   for (const c of at(4)) {
     const s = claim.settlement(c.claimId);
@@ -81,10 +82,11 @@ export function items(): Item[] {
     const net = a ? a.gross - claim.excessOf(a.gross, c.claimId) : 0;
     out.push({ id: `offer:${c.claimId}`, group: "approve", kind: "Offer", title: a ? `Send an offer of ${claim.money(net)} to ${c.customerName}` : `Set the offer for ${c.customerName}`, why: a ? [`${about(c)} is approved.`, `${claim.money(a.gross)} on ${a.from}${claim.excessOf(a.gross, c.claimId) ? ", less the excess" : ""}.`] : [`${about(c)} is approved.`, "No document states an amount, so a person has to enter it."], primary: a ? "Send offer" : undefined, message: a ? { id: claim.offerKey(c.claimId, net), text: claim.offerText(c.claimId, net) } : undefined, run: a ? () => claim.sendOffer(c.claimId, net) : undefined, path: path(c.claimId) });
   }
-  for (const c of at(3).slice(0, 3)) {
+  for (const c of at(3).filter((x) => !stopped(x.claimId).length).slice(0, 3)) {
     out.push({ id: `approve:${c.claimId}`, group: "approve", kind: "Claim approval", title: `Approve ${c.customerName}'s ${String(c.productLine).toLowerCase()} claim`, why: [d.ref(c.claimId), `${d.docsOf(c.claimId).length} documents on file, ${d.missingDocuments(c.claimId).length} missing.`, c.status === "Escalated" ? "Escalated to a supervisor." : `Risk: ${String(c.riskLevel).toLowerCase()}. Needs the ${claim.approverOf(c.claimId).toLowerCase()}.`, ...problems(c.claimId)], primary: problems(c.claimId).length ? undefined : claim.settlement(c.claimId).sentByYou ? `Approve as ${claim.approverOf(c.claimId).toLowerCase()}` : "Approve", run: () => claim.approve(c.claimId), message: d.claim(c.claimId)?.customerPhone ? statusNote("ReadyForExport") : undefined, path: path(c.claimId) });
   }
-  for (const c of at(2).slice(0, 3)) {
+  for (const c of [...at(2), ...at(3)]) for (const x of stopped(c.claimId).slice(0, 1)) out.push({ id: `signal:${c.claimId}:${x.id}`, group: "check", kind: "Look before it moves", title: `${x.label}: ${c.customerName}`, why: [x.found, `Often innocent: ${x.innocent}`], path: path(c.claimId) });
+  for (const c of at(2).filter((x) => !stopped(x.claimId).length).slice(0, 3)) {
     if (claim.needsAssessor(c.claimId)) {
       const asked = claim.settlement(c.claimId).assessorAt;
       if (!asked) out.push({ id: `assess:${c.claimId}`, group: "approve", kind: "Assessor", title: `Appoint an assessor for ${c.customerName}'s claim`, why: [about(c), claim.stated(c.claimId) ? `${claim.money(claim.stated(c.claimId)!.gross)} is above your assessor threshold.` : "No document states an amount.", ...problems(c.claimId)], primary: "Appoint assessor", run: () => claim.appointAssessor(c.claimId), path: path(c.claimId) });
@@ -148,7 +150,7 @@ export function items(): Item[] {
   }
 
   const motor = allPolicies().filter((p: any) => p.productLine === "Motor" && p.customer.phone && Date.parse(p.effectiveTo) > nowAt);
-  if (motor.length) out.push({
+  if (motor.length && !extra.book) out.push({
     id: "signal:rain", group: "approve", kind: "Outside event", example: "Example signal. No weather or news service is connected yet.",
     title: `Warn ${motor.length} motor customers about heavy rain in Kampala`,
     why: ["A heavy rain warning for the week (example).", "Flooded roads lead to engine damage claims. A warning costs less than the claims."],

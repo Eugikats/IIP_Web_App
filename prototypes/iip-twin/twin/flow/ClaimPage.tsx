@@ -10,6 +10,7 @@ import { db, extra, note, now, save, useActivity } from "../store";
 import * as c from "./claim";
 import CallBack from "./CallBack";
 import * as form from "./form";
+import * as fraud from "./fraud";
 import * as pack from "./pack";
 import { wording } from "./messages";
 import { rule } from "./rules";
@@ -34,10 +35,30 @@ function Checks({ id }: { id: string }) {
   return <ul className="m-0 list-none p-0" data-testid="cover-checks">{c.coverChecks(id).map((x) => <li key={x.label} className={x.ok ? "" : "font-semibold text-dls-warning-text"}>{x.ok ? "Passed: " : "Look at this: "}{x.label}.</li>)}</ul>;
 }
 
+/** What stands out, with the innocent explanation beside it, for a person to settle. */
+function Signals({ id }: { id: string }) {
+  const list = fraud.signals(id);
+  if (!list.length) return null;
+  const waiting = list.filter((x) => x.level === "stop" && !x.cleared).length;
+  return (
+    <div className="tw-signals" data-testid="signals">
+      <strong>{waiting ? `${waiting} thing${waiting === 1 ? "" : "s"} to look at before this claim moves on` : "Worth knowing"}</strong>
+      <p>For staff only. A reason to look is not a finding against the customer.</p>
+      <ul>{list.map((x) => (
+        <li key={x.id} data-level={x.cleared ? "off" : x.level}>
+          <span><b>{x.label}</b>{x.found} <i>Often innocent: {x.innocent.replace(/^./, (l) => l.toLowerCase())}</i></span>
+          {x.cleared ? <em>Cleared</em> : x.level === "stop" && <Button variant="secondary" onClick={() => fraud.clear(id, x)}>I have looked, it is fine</Button>}
+        </li>
+      ))}</ul>
+    </div>
+  );
+}
+
 function NextStep({ id }: { id: string }) {
   const claim = d.claim(id);
   const stage = c.stageOf(id);
   const s = c.settlement(id);
+  const held = fraud.stopped(id).length > 0;
   const a = c.assessed(id);
   const suggested = a ? Math.round(a.gross - c.excessOf(a.gross, id)) : 0;
   const startAt = s.amount ?? suggested;
@@ -88,7 +109,7 @@ function NextStep({ id }: { id: string }) {
       {reminded && <p className="m-0 mt-1">Reminder sent {when(reminded)}.</p>}
       <Message id={c.reminderKey(id)} text={c.reminderText(id)} onEditing={setEditing} />
     </>
-  ), <><Button variant="primary" disabled={editing} onClick={() => c.remind(id)}>{reminded ? "Send again" : "Send reminder"}</Button><Button variant="secondary" onClick={() => c.receiveMissing(id)}>Test: customer sends them</Button>{declineButton}</>);
+  ), <><Button variant="primary" disabled={editing} onClick={() => c.remind(id)}>{reminded ? "Send again" : "Send reminder"}</Button><Button variant="secondary" onClick={() => c.receiveMissing(id)}>Receive the documents</Button>{declineButton}</>);
 
   if (stage === 2 && c.needsAssessor(id)) {
     const before = c.stated(id);
@@ -105,7 +126,7 @@ function NextStep({ id }: { id: string }) {
           <input className="mt-1 block w-48 rounded-dls-control border border-dls-border-input bg-dls-surface px-3 py-2 text-[13px]" inputMode="numeric" value={report} onChange={(e) => setReport(e.target.value)} placeholder="Assessed amount" />
         </label>
       </>
-    ), <><Button variant="primary" disabled={!reported} onClick={() => c.recordAssessment(id, reported)}>Save the assessed amount</Button><Button variant="secondary" onClick={() => c.recordAssessment(id, Math.round((before?.gross ?? 2_800_000) * 0.92 / 1000) * 1000)}>Test: report arrives</Button>{declineButton}</>);
+    ), <><Button variant="primary" disabled={!reported} onClick={() => c.recordAssessment(id, reported)}>Save the assessed amount</Button><Button variant="secondary" onClick={() => c.recordAssessment(id, Math.round((before?.gross ?? 2_800_000) * 0.92 / 1000) * 1000)}>Receive the report</Button>{declineButton}</>);
   }
 
   if (stage === 2) return card("Claims officer", "Check the evidence and send for approval", (
@@ -118,16 +139,16 @@ function NextStep({ id }: { id: string }) {
       {!escalated && <li>{told("PendingApproval")}</li>}
     </ul>
     </>
-  ), <><Button variant="primary" disabled={editing} onClick={() => c.sendForApproval(id)}>Send for approval</Button>{declineButton}</>);
+  ), <><Button variant="primary" disabled={editing || held} onClick={() => c.sendForApproval(id)}>Send for approval</Button>{declineButton}</>);
 
   if (stage === 3) return card(c.approverOf(id), escalated ? "Decide this escalated claim" : "Approve this claim", (
     <>
       <p className="m-0">{sheet.requiredReceived} of {sheet.requiredTotal} required documents received. {a ? `Assessed at ${c.money(a.gross)}.` : "No amount is stated."} The summary and evidence are on the tabs below.</p>
       <div className="mt-2"><Checks id={id} /></div>
-      {s.sentByYou && <p className="m-0 mt-2">You prepared this claim, so someone else has to approve it. There is only you here, so the button stands in for the {c.approverOf(id).toLowerCase()}.</p>}
+      {s.sentByYou && <p className="m-0 mt-2">You prepared this claim, so someone else has to approve it. The button below acts as the {c.approverOf(id).toLowerCase()}.</p>}
       {told("ReadyForExport")}
     </>
-  ), <><Button variant="primary" disabled={editing} onClick={() => c.approve(id)}>{s.sentByYou ? `Approve as ${c.approverOf(id).toLowerCase()}` : "Approve"}</Button><Button variant="secondary" onClick={() => c.sendBack(id)}>Send back</Button>{declineButton}</>);
+  ), <><Button variant="primary" disabled={editing || held} onClick={() => c.approve(id)}>{s.sentByYou ? `Approve as ${c.approverOf(id).toLowerCase()}` : "Approve"}</Button><Button variant="secondary" onClick={() => c.sendBack(id)}>Send back</Button>{declineButton}</>);
 
   if (stage === 4) {
     if (s.offerSentAt && !s.disputedAt) return card("Customer", `Waiting for ${claim.customerName} to accept ${c.money(s.amount!)}`, (
@@ -156,7 +177,7 @@ function NextStep({ id }: { id: string }) {
 
   if (stage === 5) return card("Finance", `Pay ${c.money(s.amount ?? 0)}`, (
     <>
-      <p className="m-0">The customer accepted {when(s.acceptedAt!)}. Pay by {c.payDue(id)}. In the product, finance pays in its own system and the reference comes back here. This test makes one up.</p>
+      <p className="m-0">The customer accepted {when(s.acceptedAt!)}. Pay by {c.payDue(id)}. Finance pays in its own system and the reference comes back here.</p>
       <Message id={c.paidKey(id, s.amount ?? 0)} text={c.paidText(id, s.amount ?? 0)} hint="{reference} is filled in when the payment is confirmed." onEditing={setEditing} />
     </>
   ), <Button variant="primary" disabled={editing} onClick={() => c.pay(id)}>Confirm payment made</Button>);
@@ -183,7 +204,7 @@ export default function ClaimPage() {
   const events: any[] = db[`/api/v1/cases/${id}/timeline`]?.b ?? [];
   const chat = (extra.chats as any)?.[claim.customerPhone?.replace(/\s/g, "")];
   const drafts: any[] = db[`/api/v1/cases/${id}/customer-updates`]?.b ?? [];
-  const view = (doc: any) => window.dispatchEvent(new CustomEvent("tw-view", { detail: { url: specimenUrl(d.documentSvg(id, doc.documentId)), title: doc.originalFileName } }));
+  const view = (doc: any) => window.dispatchEvent(new CustomEvent("tw-view", { detail: { url: d.pictures.get(doc.documentId) ?? specimenUrl(d.documentSvg(id, doc.documentId)), title: doc.originalFileName } }));
   const count: Record<string, number> = { Documents: docs.length, Messages: chat?.messages.length ?? 0 };
 
   return (
@@ -197,6 +218,7 @@ export default function ClaimPage() {
         <div className="flex gap-2"><StatusPill tone={stage === 6 ? "neutral" : "info"} label={d.STATUS[claim.status] ?? claim.status} />{sla !== "OnTrack" && stage < 6 && <StatusPill tone="warning" label={words(sla)} />}{claim.riskLevel !== "Low" && <StatusPill tone="warning" label={`${claim.riskLevel} risk`} />}</div>
       </div>
       <GlassCard className="mb-4 !p-3"><Steps labels={c.STAGES} at={stage} done={stage === 6} /></GlassCard>
+      {stage < 6 && <Signals id={id} />}
       <NextStep key={`${id}:${stage}`} id={id} />
 
       <div className="mt-5 flex flex-wrap gap-1 border-b border-dls-border-subtle" role="tablist">
@@ -228,7 +250,7 @@ export default function ClaimPage() {
             {docs.map((doc) => (
               <li key={doc.documentId}>
                 <button type="button" className="tw-thumb dls-focus-outline" onClick={() => view(doc)}>
-                  <img src={specimenUrl(d.documentSvg(id, doc.documentId))} alt="" />
+                  <img src={d.pictures.get(doc.documentId) ?? specimenUrl(d.documentSvg(id, doc.documentId))} alt="" />
                   <span>{sheet.slots.find((s: any) => s.key === doc.documentType)?.label ?? words(doc.documentType)}</span>
                 </button>
               </li>

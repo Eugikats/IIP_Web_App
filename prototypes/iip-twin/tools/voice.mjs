@@ -16,15 +16,17 @@ const check = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if
 await page.addInitScript(() => {
   window.spoken = [];
   window.asked = [];
+  window.whole = [];
   const on = {};
   window.hearing = (text) => { on.partial?.({ text: text.slice(0, 10) }); on.final?.({ text }); on.state?.({ state: "idle", reason: "stopped" }); };
   const sample = async () => ({ text: "ok" });
   sample.json = async (input) => {
     window.asked.push(String(input).slice(0, 80));
-    if (/own document/.test(input)) return /Motor comprehensive/.test(input) ? [
-      { kind: "cover", line: "Motor", label: "Accidental damage", quote: "we pay to repair or replace your vehicle after a collision or overturning" },
+    window.whole.push(String(input));
+    if (/own document/.test(input)) return /File name: Motor Comprehensive/.test(input) ? [
+      { kind: "cover", line: "Motor", label: "Accidental damage", quote: "we repair or replace your vehicle after a collision, overturning or impact" },
       { kind: "cover", line: "Motor", label: "Flood damage", quote: "we also pay for flood damage in full" },
-      { kind: "document", line: "Motor", label: "Police abstract report", quote: "Police abstract report.", required: true },
+      { kind: "document", line: "Motor", label: "Police abstract report", quote: "Police report for theft, injury", required: true },
       { kind: "excess", line: "Motor", label: "Excess", percent: 10, min: 200000, quote: "You pay the first 10% of every claim" },
       { kind: "rule", line: "Motor", rule: "deleteEverything", value: 5, label: "x", quote: "x" },
     ] : [];
@@ -55,18 +57,22 @@ check(/What kind of business/.test(await last()), `speech is taken as the answer
 check((await page.evaluate(() => window.spoken.at(-1))) === (await last()), "and the next question is spoken");
 await talk("we are an insurance company");
 await talk("slow claims");
-await page.getByRole("button", { name: "Use sample documents" }).click();
-await page.getByRole("button", { name: /Read these 4/ }).click();
+await page.getByTestId("files").getByRole("button", { name: "Connect" }).first().click();
+await page.getByRole("button", { name: "Allow" }).click();
+await page.getByRole("button", { name: "Use this folder" }).click();
 const review = page.getByTestId("product-review");
-await review.waitFor({ timeout: 15000 });
+await review.waitFor({ timeout: 40000 });
 await page.waitForTimeout(500);
-check((await page.evaluate(() => window.asked.filter((x) => /own document/.test(x)).length)) === 4, "Claude was asked to read each document");
+check((await page.evaluate(() => window.asked.filter((x) => /own document/.test(x)).length)) === 16, "Claude was asked to read each paper, but not the customer list");
+check(!(await page.evaluate(() => window.whole.some((x) => /Nansubuga|\+256770200201/.test(x)))), "no customer went to Claude");
+if (/disagree/.test(await last())) await guide.locator(".tw-quick button").first().click();
+await page.waitForTimeout(400);
+await page.getByRole("button", { name: "See and change the details" }).click();
 const cover = review.locator("li").filter({ has: page.locator("textarea") });
 const texts = await cover.evaluateAll((els) => els.map((e) => `${e.querySelector("textarea").value} => ${e.querySelector(".tw-from").innerText}`));
-check(texts.some((t) => /Accidental damage => Motor comprehensive/.test(t)), "a fact found in the document names it");
+check(texts.some((t) => /Accidental damage => Motor Comprehensive/.test(t)), "a fact found in the document names it");
 check(texts.some((t) => /Flood damage => Suggested.*check it/.test(t)), "a fact whose words are not in the document is marked to check");
 console.log("     said:", await last());
-if (/disagree/.test(await last())) await guide.locator(".tw-quick button").first().click();
 await talk("could you make people pay a fifth themselves");
 check((await review.getByLabel("Excess percent").inputValue()) === "20", `an unusual request is worked out by Claude: ${await last()}`);
 check(!(await page.evaluate(() => JSON.parse(localStorage.getItem("iip.twin.changes.v1")).extra.setup.products[0].approved)), "nothing was approved by that");

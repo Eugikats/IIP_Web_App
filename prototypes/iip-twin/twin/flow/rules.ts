@@ -24,7 +24,7 @@ export const RULES: Record<RuleKey, RuleInfo> = {
 };
 
 export type LiveProduct = { matrix: any[]; questions: { key: string; label: string; type: string; optional?: boolean }[]; steps: { text: string; who: string; days: number | null }[]; excessPercent: number; excessMin: number };
-export type Live = { at: string; name: string; rules: Partial<Record<RuleKey, number>>; products: Record<string, LiveProduct> };
+export type Live = { at: string; name: string; fraud?: { id: string; level: string; value?: number }[]; rules: Partial<Record<RuleKey, number>>; products: Record<string, LiveProduct> };
 export const live = (): Live | undefined => extra.live;
 export const rule = (key: RuleKey): number => live()?.rules[key] ?? RULES[key].value;
 

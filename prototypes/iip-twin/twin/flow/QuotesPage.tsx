@@ -37,7 +37,7 @@ function Next({ a }: { a: q.Application }) {
   if (a.stage === "documents") return (
     <>
       <p className="m-0">National ID and logbook are needed. They arrive on WhatsApp.</p>
-      <Button variant="secondary" className="mt-3" onClick={() => q.move(a, "underwriting", "Identity and ownership documents received.")}>Test: documents arrive</Button>
+      <Button variant="secondary" className="mt-3" onClick={() => q.move(a, "underwriting", "Identity and ownership documents received.")}>Receive the documents</Button>
     </>
   );
   if (a.stage === "underwriting") return (
@@ -56,7 +56,7 @@ function Next({ a }: { a: q.Application }) {
   if (a.stage === "payment") return (
     <>
       <p className="m-0">Accepted. {money(a.premium)} requested by mobile money. In the product a payment provider would confirm it; none is connected.</p>
-      <Button variant="secondary" className="mt-3" onClick={() => q.payPremium(a, "test")}>Test: payment arrives</Button>
+      <Button variant="secondary" className="mt-3" onClick={() => q.payPremium(a, "test")}>Receive the payment</Button>
     </>
   );
   if (a.stage === "issue") return (

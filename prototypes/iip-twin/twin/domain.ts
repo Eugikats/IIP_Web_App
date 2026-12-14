@@ -181,6 +181,9 @@ export function prepare() {
   }
 }
 
+/** Pictures of files sent during this visit, kept in memory only. */
+export const pictures = new Map<string, string>();
+
 export function documentSvg(id: string, documentId: string) {
   const d = docsOf(id).find((x) => x.documentId === documentId);
   const c = claim(id);
@@ -220,7 +223,8 @@ export type NewClaim = { customerName: string; customerPhone?: string; customerE
 export function createClaim(input: NewClaim) {
   const id = uid();
   const created = now();
-  const sample = claimsList().find((c) => c.productLine === input.productLine) ?? claimsList()[0];
+  const shapes: any[] = extra.shapes ?? claimsList();
+  const sample = shapes.find((c) => c.productLine === input.productLine) ?? shapes[0];
   const sampleDetail = claim(sample.claimId);
   const item = {
     ...sample, claimId: id, customerName: input.customerName, policyNumber: input.policyNumber ?? "", productLine: input.productLine, claimType: input.claimType,

@@ -4,6 +4,8 @@ import { log, reset, useActivity } from "./store";
 import PopUp from "./flow/PopUp";
 import SecureForm from "./flow/SecureForm";
 import { claimIn } from "./flow/form";
+import { live } from "./flow/rules";
+import { sendFile } from "./flow/sendfile";
 import { specimen, specimenUrl } from "./specimens";
 import { chatFor, contacts, receive, suggestions, type Chat, type Message } from "./whatsapp";
 import { navigate, useLocation } from "../shims/router";
@@ -19,6 +21,7 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-di
 
 function docUrl(message: Message, chat: Chat) {
   const doc = message.doc!;
+  if (doc.documentId && d.pictures.has(doc.documentId)) return d.pictures.get(doc.documentId)!;
   if (doc.claimId && doc.documentId) return specimenUrl(d.documentSvg(doc.claimId, doc.documentId));
   return specimenUrl(specimen(doc.type, { name: chat.state.data?.name || chat.name || "Sample Person", vehicle: chat.state.data?.vehicle }));
 }
@@ -54,8 +57,8 @@ function Phone({ close, view }: { close: () => void; view: (v: Viewed) => void }
     <aside className="tw-phone" aria-label="WhatsApp simulator">
       <header>
         <div>
-          <strong>Kato</strong>
-          <span>{typing ? "typing" : "Insurer on WhatsApp (simulated)"}</span>
+          <strong>{live()?.name ?? "Kato"}</strong>
+          <span>{typing ? "typing" : live() ? "Kato answers here (simulated)" : "Insurer on WhatsApp (simulated)"}</span>
         </div>
         <button type="button" onClick={close}>Close</button>
       </header>
@@ -94,7 +97,8 @@ function Phone({ close, view }: { close: () => void; view: (v: Viewed) => void }
       ) : null}
       {attach && (
         <div className="tw-sheet">
-          <p>Send a specimen document</p>
+          {chat.state.step === "documents" && <label className="tw-own">Send a file from this device<input type="file" accept=".pdf,image/*" aria-label="Send your own file" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setAttach(false); setTyping(true); void sendFile(phone, f).finally(() => setTyping(false)); } }} /></label>}
+          <p>Or a ready-made one</p>
           <div>{EVERY_DOCUMENT.map((doc) => <button key={doc.type} type="button" onClick={() => void send({ doc })}>{doc.label}</button>)}</div>
         </div>
       )}
@@ -112,7 +116,7 @@ function Activity({ close }: { close: () => void }) {
   return (
     <div className="tw-over" role="dialog" aria-label="Activity">
       <div className="tw-panel tw-narrow">
-        <header><strong>What has happened in this test</strong><button type="button" onClick={close}>Close</button></header>
+        <header><strong>What has happened so far</strong><button type="button" onClick={close}>Close</button></header>
         <div className="tw-body">
           <section className="tw-log">
             {log.length === 0 && <p>Nothing yet. Actions, rules that ran and anything not yet built will be listed here.</p>}
@@ -165,7 +169,7 @@ export default function Dock() {
         <span>Digital twin</span>
         <button type="button" aria-pressed={phone} onClick={() => { setControls(false); setPhone(!phone); }}>WhatsApp</button>
         <button type="button" aria-pressed={map} onClick={() => { setControls(false); setMap(!map); }}>Activity</button>
-        <button type="button" onClick={() => { navigate("/app/today"); reset(); }} title="Clear your test changes">Start again</button>
+        <button type="button" onClick={() => { navigate("/app/today"); reset(); }} title="Clear everything and begin again">Start again</button>
         <button type="button" className="tw-dock-toggle" aria-expanded={controls} onClick={() => setControls(!controls)}>{controls ? "Close" : "Twin"}</button>
       </nav>
       {phone && <Phone close={() => setPhone(false)} view={setViewed} />}

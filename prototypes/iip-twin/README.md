@@ -98,7 +98,18 @@ node prototypes/iip-twin/tools/assistant.mjs <screenshot folder>  # assistant ca
 - **Download claim pack** sits on the claim's next step. The product offers the pack on its current claim page
   (`ClaimsPackDownload`).
 
-2026-12-15 (reasons and sources in `WORKFLOWS.md`):
+2026-12-15 (reasons and sources in `WORKFLOWS.md` and `RESEARCH.md`):
+
+- **A company folder to walk through with.** `company/` holds the papers of Amani Crest Insurance, an invented insurer:
+  17 files in PDF, Word and Excel, a zip of them, and two papers for a first claim, one of them altered.
+  `company/Walkthrough.md` has the steps. `tools/company.mjs` writes the files from `twin/flow/company.ts`.
+- **Fraud checks step.** Checks picked from the wording and the product's playbook, each set to stop, tell or off.
+  They run on claims reported after going live, and a stopped claim waits for a person.
+- **A document check that reads the real file** (`twin/flow/forensics.ts`): editing programs, later changes, dates,
+  marks of AI tools, and the same file sent twice. Try it in set-up, or send your own file in the WhatsApp simulator.
+- **Their own customers.** A register in Excel or CSV replaces the demonstration records at go-live
+  (`twin/flow/book.ts`). It is read in the browser and never sent to Claude.
+- **Whole folders, zips, Excel and scans** can be given. Scans and pictures need Claude.
 
 - **Set-up at `/app/setup`.** Questions, documents, a preview to edit and approve with the source of every value,
   WhatsApp, go live. Approved rules (`twin/flow/rules.ts`) apply to claims reported after going live.

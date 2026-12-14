@@ -72,7 +72,7 @@ check((await step()) === "Step 3 of 7: Review", `documents in, claim is at ${awa
 await shot("claim-review");
 check(/In force on the day/.test(await nextCard().innerText()), "the claim is checked against the policy");
 await press("Appoint assessor");
-await press("Test: report arrives");
+await press("Receive the report");
 await press("Send for approval");
 check((await step()).includes("Approval"), `after sending: ${await step()}`);
 await nextCard().getByRole("button", { name: /^Approve as/ }).click();

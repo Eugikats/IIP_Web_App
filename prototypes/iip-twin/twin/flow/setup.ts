@@ -1,10 +1,12 @@
 // Setting up an insurer: a short conversation, their documents read into a proposal, their approval, WhatsApp, live.
 // Nothing proposed here changes how claims or quotes run until a person approves it and goes live.
 import * as d from "../domain";
-import { extra, note, now, refreshScreens, save, uid } from "../store";
+import { extra, note, now, refreshScreens, reset, save, uid } from "../store";
 import { claudeSample } from "../claude";
+import { bringIn, registerIn, type Holder } from "./book";
 import { classesIn, DOCUMENTS, read, type Found, type Source } from "./extract";
 import { questionsFor } from "./form";
+import { CHECKS, proposeChecks, type Setting } from "./fraud";
 import { keep } from "./messages";
 import { LINES, rateOf } from "./pricing";
 import { RULES, type RuleKey } from "./rules";
@@ -20,12 +22,13 @@ export type Decision = { id: string; text: string; options: { label: string; sou
 export type Connection = { way?: "app" | "new"; number?: string; name?: string; step: number; done?: string; skipped?: boolean };
 export type Setup = {
   started: string; name?: string; kind?: string; lines?: string[]; goal?: string;
-  files: { name: string; from: string; state: "waiting" | "reading" | "read" | "failed"; found?: number; problem?: string }[];
+  files: { name: string; from: string; state: "waiting" | "reading" | "read" | "failed"; found?: number; people?: number; problem?: string }[];
+  papersFirst?: boolean; contact?: { whatsapp?: string; from?: string }; customers?: Holder[]; fraud: Setting[]; fraudApproved?: boolean;
   by?: "claude" | "simple"; products: Product[]; rules: Record<RuleKey, Entry<{ value: number }>> | null;
   messages: Entry<{ key: string; label: string }>[]; rulesApproved?: boolean; decisions: Decision[]; whatsapp: Connection; live?: string;
   talk: { from: "guide" | "you"; text: string }[]; view?: string;
 };
-export type Ask = "name" | "lines" | "kind" | "goal" | "files" | "reading" | "decide" | "review" | "whatsapp" | "live" | "done";
+export type Ask = "name" | "lines" | "kind" | "goal" | "files" | "reading" | "decide" | "review" | "fraud" | "whatsapp" | "live" | "done";
 
 export const KINDS = ["Insurance company", "Broker", "Agency", "Bank selling insurance"];
 export const GOALS: Record<string, string> = {
@@ -38,10 +41,11 @@ export const GOALS: Record<string, string> = {
 // The text of files read in this visit. It is not stored: only what was found in them is.
 const texts = new Map<string, string>();
 
-export const setup = (): Setup => (extra.setup ??= { started: now(), files: [], products: [], rules: null, messages: [], decisions: [], whatsapp: { step: 0 }, talk: [] });
+export const setup = (): Setup => (extra.setup ??= { started: now(), files: [], products: [], rules: null, messages: [], decisions: [], fraud: [], whatsapp: { step: 0 }, talk: [] });
 export const unfinished = () => !extra.setup?.live;
 
 export function ask(s = setup()): Ask {
+  if (s.papersFirst && !s.products.length) return s.files.some((f) => f.state === "reading") ? "reading" : "files";
   if (!s.name) return "name";
   if (!s.lines?.length) return "lines";
   if (!s.kind) return "kind";
@@ -50,32 +54,34 @@ export function ask(s = setup()): Ask {
   if (!s.products.length) return "files";
   if (s.decisions.some((x) => x.chosen === undefined)) return "decide";
   if (!s.rulesApproved || s.products.some((p) => !p.approved)) return "review";
+  if (!s.fraudApproved) return "fraud";
   if (!s.whatsapp.done && !s.whatsapp.skipped) return "whatsapp";
   return s.live ? "done" : "live";
 }
-export const STAGES = ["Your business", "Your documents", "Check and approve", "WhatsApp", "Go live"] as const;
-export const stageOf = (a: Ask) => ({ name: 0, lines: 0, kind: 0, goal: 0, files: 1, reading: 1, decide: 2, review: 2, whatsapp: 3, live: 4, done: 4 })[a];
+export const STAGES = ["Your business", "Your documents", "Check and approve", "Fraud checks", "WhatsApp", "Go live"] as const;
+export const stageOf = (a: Ask) => ({ name: 0, lines: 0, kind: 0, goal: 0, files: 1, reading: 1, decide: 2, review: 2, fraud: 3, whatsapp: 4, live: 5, done: 5 })[a];
 
 const list = (items: string[]) => items.map((x) => x.toLowerCase()).join(", ").replace(/, ([^,]*)$/, " and $1");
 const shillings = (n: number) => `UGX ${n.toLocaleString("en-US")}`;
 
 export function prompt(s = setup()): string {
   switch (ask(s)) {
-    case "name": return "Hello, I am Kato. I will set this up with you. In your own words: what is your company called, and what do you insure?";
+    case "name": return "Hello, I am Kato. I will set this up with you. In your own words: what is your company called, and what do you insure? Or give me your company folder and I will work it out.";
     case "lines": return `Thank you. What does ${s.name} insure? Choose as many as you like.`;
     case "kind": return `${s.name}, insuring ${list(s.lines!)}. What kind of business are you?`;
     case "goal": return "One more question before your documents. What takes up most of your team's day?";
-    case "files": return `${GOALS[s.goal!] ?? "Understood."} Now give me your documents: policy wordings, your claims manual, message templates, anything you have. I will read them so you do not have to type them in.`;
+    case "files": return s.papersFirst ? "Good, that is the quickest way. Drop the whole folder: policy wordings, claims manual, rates, customer list, anything." : `${GOALS[s.goal!] ?? "Understood."} Now give me your company folder: policy wordings, claims manual, rates, customer list, anything you have. I read it so you do not have to type it in.`;
     case "reading": return "I am reading them now. You can watch what I find.";
     case "decide": return s.decisions.find((x) => x.chosen === undefined)!.text;
     case "review": {
       const left = s.products.filter((p) => !p.approved);
       if (!left.length) return "Your products are approved. Last check: who decides what, how fast, and the messages customers get.";
-      return `Here is how ${left[0].name.toLowerCase()} would work. Change anything by typing over it, then approve it.${left.length > 1 ? ` There ${left.length === 2 ? "is 1 more" : `are ${left.length - 1} more`} after this.` : ""}`;
+      return `Here is how ${left[0].name.toLowerCase()} would work. If it is right, approve it.${left.length > 1 ? ` There ${left.length === 2 ? "is 1 more" : `are ${left.length - 1} more`} after this.` : ""}`;
     }
-    case "whatsapp": return "All approved. Now let us connect WhatsApp, so customers can reach you. Will you use a number you already have on WhatsApp Business, or a new one?";
-    case "live": return `Everything is ready, ${s.name}. Look over the summary. Once you go live, new claims and quotes follow these rules.`;
-    default: return "You are live. Send yourself a test claim on WhatsApp to see it work.";
+    case "fraud": return `Now what to look out for. I went through your wording and picked ${s.fraud.length} checks. For each one, choose: stop the claim, tell the officer, or off. You can also give me a document and see whether I notice that it was edited.`;
+    case "whatsapp": return s.contact?.whatsapp ? `Now WhatsApp. I found ${s.contact.whatsapp} in your ${s.contact.from}. Press Connect and it is three taps.` : "Now WhatsApp, so customers can reach you. Press Connect and it is three taps.";
+    case "live": return `Everything is ready, ${s.name}. Look over the summary. Once you go live, new claims and quotes follow these rules${s.customers ? `, and your ${s.customers.length} customers are in` : ""}.`;
+    default: return "You are live. Now be your own first customer: make a claim on WhatsApp and watch it arrive.";
   }
 }
 
@@ -172,19 +178,41 @@ export function tidy() {
   for (const f of setup().files) if ((f.state === "waiting" || f.state === "reading") && !texts.has(f.name)) Object.assign(f, { state: "failed", problem: "Reading was interrupted. Add it again." });
 }
 
+let recent: string[] = [];
+/** The last few things found, shown while reading goes on. */
+export const latest = () => recent;
+
+/** The company's name and WhatsApp number, where its own papers state them. */
+function details(papers: { name: string; text: string }[]) {
+  const s = setup();
+  for (const p of [...papers].sort((a, b) => Number(/profile|about/i.test(b.name)) - Number(/profile|about/i.test(a.name)))) {
+    const number = p.text.match(/whats ?app[^+\d\n]{0,30}(\+?256[\d ]{9,13}|0\d[\d ]{8,11})/i)?.[1]?.trim();
+    if (number && !s.contact?.whatsapp) s.contact = { whatsapp: number, from: p.name.replace(/\.\w+$/, "") };
+    const name = (p.text.match(/^trading name:\s*(.+)$/im) ?? p.text.match(/^(?:company|legal) name:\s*(.+)$/im))?.[1]?.trim();
+    if (name && !s.name) s.name = name;
+  }
+}
+
 export async function readAll() {
+  recent = [];
   const s = setup();
   const queue = s.files.filter((f) => texts.has(f.name) && f.state !== "failed");
   if (!queue.length) return;
-  queue.forEach((f, i) => { f.state = i ? "waiting" : "reading"; });
+  queue.forEach((f) => { f.state = "reading"; });
+  details(queue.map((f) => ({ name: f.name, text: texts.get(f.name)! })));
   carryOn();
-  const reading = await read(queue.map((f) => ({ name: f.name, text: texts.get(f.name)! })), (name, found) => {
-    const i = queue.findIndex((f) => f.name === name);
-    Object.assign(queue[i], { state: "read", found: found.length });
-    if (queue[i + 1]) queue[i + 1].state = "reading";
+  // A list of customers is read here and goes no further.
+  for (const f of queue) {
+    const people = registerIn(texts.get(f.name)!);
+    if (people) { s.customers = people; Object.assign(f, { state: "read", people: people.length }); }
+  }
+  const papers = queue.filter((f) => !f.people);
+  const reading = await read(papers.map((f) => ({ name: f.name, text: texts.get(f.name)! })), (name, found) => {
+    Object.assign(papers.find((f) => f.name === name)!, { state: "read", found: found.length });
+    recent = [...found.slice(0, 2).map((f) => f.label), ...recent].slice(0, 5);
     save();
   });
-  if (extra.setup === s) propose(reading.found, reading.by);
+  if (extra.setup === s) propose(reading.found, reading.by, papers.map((f) => ({ name: f.name, text: texts.get(f.name)! })));
 }
 
 const entry = <T extends object>(text: string, more: T, source?: Source, suggested?: string): Entry<T> => ({ id: uid().slice(0, 8), text, ...more, source, suggested });
@@ -214,10 +242,14 @@ function stepsFor(line: string, found: Found[]) {
   return steps;
 }
 
-function propose(found: Found[], by: Setup["by"]) {
+function propose(found: Found[], by: Setup["by"], papers: { name: string; text: string }[] = []) {
   const s = setup();
   s.by = by;
-  const lines = [...new Set([...(s.lines ?? []), ...found.filter((f) => f.kind === "cover" || f.kind === "document").map((f) => f.line)])].filter((l) => (LINES as readonly string[]).includes(l));
+  const lines = [...new Set([...(s.lines ?? []), ...found.filter((f) => f.kind === "cover" || f.kind === "document").map((f) => f.line)])].filter((l) => (LINES as readonly string[]).includes(l)).sort((a, b) => LINES.indexOf(a as "Motor") - LINES.indexOf(b as "Motor"));
+  papers = [...papers].sort((a, b) => lines.indexOf(classesIn(a.name)[0]) - lines.indexOf(classesIn(b.name)[0]));
+  if (s.papersFirst) { s.lines = lines; s.kind ??= KINDS[0]; s.goal ??= "Not asked"; }
+  s.fraud = proposeChecks(lines, papers);
+  s.fraudApproved = false;
   s.decisions = [];
   s.products = lines.map((line) => {
     const mine = found.filter((f) => f.line === line && f.kind !== "rule" && f.kind !== "message");
@@ -232,10 +264,10 @@ function propose(found: Found[], by: Setup["by"]) {
       covers: of("cover").map((f) => entry(f.label, {}, f.source)),
       exclusions: of("exclusion").map((f) => entry(f.label, {}, f.source)),
       documents: of("document").length ? of("document").map((f) => entry(f.label, { key: DOCUMENTS.find(([, l]) => l === f.label)![0], required: f.required !== false }, f.source)) : DEFAULT_DOCS[line].map((key) => entry(label(key), { key, required: true }, undefined, USUAL)),
-      questions: of("question").length ? of("question").map((f) => entry(f.label, { type: kindOf(f.label) }, f.source)) : questionsFor(line).map((q) => entry(q.label, { type: q.type, optional: q.optional }, undefined, USUAL)),
+      questions: of("question").length ? of("question").map((f) => entry(f.label, { type: kindOf(f.label), optional: /\bif (you|there|any)\b/i.test(f.label) }, f.source)) : questionsFor(line).map((q) => entry(q.label, { type: q.type, optional: q.optional }, undefined, USUAL)),
       steps: stepsFor(line, mine),
       excess: entry("Excess", { percent: e?.percent ?? 0, min: e?.min ?? 0 }, e?.source, e ? undefined : "None found in your documents"),
-      rate: entry("Premium rate", { percent: r?.percent ?? rateOf(line) }, r?.source, r ? undefined : "Test value; not in your documents"),
+      rate: entry("Premium rate", { percent: r?.percent ?? rateOf(line) }, r?.source, r ? undefined : "Starting value; not in your documents"),
     };
   });
   const stated = (key: RuleKey) => found.find((f) => f.kind === "rule" && f.rule === key);
@@ -249,6 +281,7 @@ function propose(found: Found[], by: Setup["by"]) {
     return entry(f?.message ?? fallback, { key, label }, f?.source, f ? undefined : "Standard wording");
   };
   s.messages = [
+    message(d.statusKey("New"), "Claim received", /received|acknowledg/i, d.statusText("New")),
     message("bulk:remind", "Asking for missing documents", /document|missing/i, "Hello {name}, to continue your claim {claim} we still need: {documents}. Send documents as photos here."),
     message(d.statusKey("ReadyForExport"), "Claim approved", /approv/i, d.statusText("ReadyForExport")),
     message("bulk:renew", "Renewal reminder", /renew/i, "Hello {name}, your {cover} policy {policy} ends on {date}. Reply RENEW and we will prepare it so you are not left uncovered."),
@@ -258,7 +291,7 @@ function propose(found: Found[], by: Setup["by"]) {
   const gaps = s.products.filter((p) => !p.fromDocuments).map((p) => p.line);
   note(`Set-up: ${found.length} facts read from ${s.files.filter((f) => f.state === "read").length} documents.`);
   carryOn([
-    found.length ? `Done. I found ${found.length} facts, ${sourced === found.length ? "each" : `${sourced} of them`} with the sentence it came from.` : "I have prepared a starting set-up for you.",
+    found.length ? `Done. I found ${found.length} facts, ${sourced === found.length ? "each" : `${sourced} of them`} with the sentence it came from${s.customers ? `, and ${s.customers.length} customers in your register` : ""}.` : "I have prepared a starting set-up for you.",
     gaps.length && found.length ? `I found nothing about ${list(gaps)}, so that part is my suggestion and is marked as one.` : "",
   ].filter(Boolean).join(" "));
 }
@@ -283,6 +316,7 @@ export function approveProduct(line: string) {
   note(`Set-up: ${p.name.toLowerCase()} approved.`);
   carryOn(`${p.name} is approved.`);
 }
+export function approveFraud() { setup().fraudApproved = true; note("Set-up: fraud checks approved."); carryOn("Those checks are set."); }
 export function approveRules() { setup().rulesApproved = true; note("Set-up: rules and messages approved."); carryOn(); }
 export function approveAll() { setup().products.forEach((p) => { p.approved = true; }); approveRules(); }
 /** A change after approval needs approving again. */
@@ -295,7 +329,7 @@ export function changed(p?: Product) {
 export function connected() {
   const w = setup().whatsapp;
   Object.assign(w, { done: now(), skipped: false });
-  note(`WhatsApp number ${w.number} connected (practice).`);
+  note(`WhatsApp number ${w.number} connected.`);
   carryOn("WhatsApp is connected.");
 }
 export function skipWhatsApp() { setup().whatsapp.skipped = true; carryOn("No problem, you can connect it later."); }
@@ -304,7 +338,7 @@ export function goLive() {
   const s = setup();
   const at = now();
   extra.live = {
-    at, name: s.name,
+    at, name: s.name, fraud: s.fraud,
     rules: Object.fromEntries(Object.entries(s.rules!).map(([k, r]) => [k, r.value])),
     products: Object.fromEntries(s.products.map((p) => [p.line, {
       matrix: p.documents.map((x) => ({ documentKey: x.key, customerLabel: x.text, reason: `Asked for on ${p.name.toLowerCase()} claims.`, isRequired: x.required, kind: x.key === "PhotoEvidence" ? "Evidence" : "Document" })),
@@ -316,12 +350,13 @@ export function goLive() {
   for (const p of s.products) (extra.rates ??= {})[p.line] = p.rate.percent;
   for (const m of s.messages) keep(m.key, m.text);
   s.live = at;
+  if (s.customers?.length) bringIn(s.customers);
   note(`${s.name} is live. New claims and quotes follow the approved rules.`);
   carryOn();
 }
-export function startOver() { delete extra.setup; delete extra.live; texts.clear(); save(); refreshScreens(); }
+export function startOver() { if (extra.book) { reset(); return; } delete extra.setup; delete extra.live; texts.clear(); save(); refreshScreens(); }
 
-const COMMANDS = "You can say: open motor, show the rules, set the motor excess to 15 percent, set the officer limit to 3 million, approve motor, approve everything, or go live.";
+const COMMANDS = "You can say: open motor, show the rules, set the motor excess to 15 percent, set the officer limit to 3 million, approve motor, show fraud checks, turn off the late check, approve everything, or go live.";
 const amountIn = (text: string) => {
   const m = text.match(/(\d[\d,.]*)\s*(million|m\b|thousand|k\b)?/i);
   return m ? Number(m[1].replace(/,/g, "")) * (/^m/i.test(m[2] ?? "") ? 1e6 : /^(t|k)/i.test(m[2] ?? "") ? 1e3 : 1) : NaN;
@@ -338,6 +373,7 @@ export function command(text: string): string | null {
     if (/don'?t|not\b/i.test(text)) return "Understood, nothing is approved. Tell me what to change.";
     if (/every|\ball\b/i.test(text)) approveAll();
     else {
+      if (ask(s) === "fraud" || (!product && /fraud|check/i.test(text))) { approveFraud(); return ""; }
       const target = product ?? (/rule|message/i.test(text) ? undefined : s.products.find((p) => !p.approved));
       if (target) approveProduct(target.line); else approveRules();
     }
@@ -356,6 +392,16 @@ export function command(text: string): string | null {
     s.view = p.line;
     return `The ${p.line.toLowerCase()} excess is now ${excessText(p.excess)}.`;
   }
+  if (s.fraud.length && /fraud|look out|suspicious|fake/i.test(text) && !/\b(turn|switch|stop|set)\b/i.test(text)) { s.view = "fraud"; save(); return "Here is what I look out for."; }
+  const check = /\b(turn|switch|set|stop|check|flag|ignore)\b/i.test(text) ? CHECKS.find((c) => s.fraud.some((f) => f.id === c.id) && (text.toLowerCase().includes(c.id) || { early: /soon after|first \d+ days|early/i, late: /late/i, edited: /edited|fake/i, reused: /reused|twice used/i, often: /many claims/i, waiting: /waiting/i }[c.id as "early"]?.test(text))) : undefined;
+  if (check) {
+    const f = s.fraud.find((x) => x.id === check.id)!;
+    const n = text.match(/\d+/)?.[0];
+    if (/\boff\b|ignore/i.test(text)) f.level = "off"; else if (/\bstop\b/i.test(text)) f.level = "stop"; else if (/tell|note/i.test(text)) f.level = "tell";
+    if (n && check.number) f.value = Number(n);
+    s.fraudApproved = false; s.live = undefined; s.view = "fraud"; save();
+    return `${check.label}: ${f.level === "off" ? "off" : f.level === "stop" ? "stops the claim" : "tells the officer"}${check.number ? `, at ${f.value} ${check.number.unit}` : ""}.`;
+  }
   const key: RuleKey | null = /underwriter/i.test(text) ? "underwriterLimit" : /assessor/i.test(text) ? "assessorAbove" : /manager/i.test(text) ? "managerLimit" : /officer/i.test(text) ? "officerLimit" : null;
   if (key && amountIn(text) >= 1000) {
     Object.assign(s.rules![key], { value: amountIn(text), source: undefined, suggested: "Your answer" });
@@ -365,7 +411,7 @@ export function command(text: string): string | null {
     return `${RULES[key].label} ${shillings(amountIn(text))}. Done.`;
   }
   if (/go live|launch/i.test(text)) { if (ask(s) !== "live") return `Not yet. ${prompt(s)}`; goLive(); return ""; }
-  if (/whats ?app/i.test(text) && !/message/i.test(text)) { if (stageOf(ask(s)) < 3) return `WhatsApp comes after you approve. ${prompt(s)}`; return prompt(s); }
+  if (/whats ?app/i.test(text) && !/message/i.test(text)) { if (stageOf(ask(s)) < 4) return `WhatsApp comes after you approve. ${prompt(s)}`; return prompt(s); }
   if (product && !/\d/.test(text)) { s.view = product.line; save(); return `Here is ${product.name.toLowerCase()}.`; }
   if (/\b(rules?|limits?|messages?|who decides)\b/i.test(text)) { s.view = "rules"; save(); return "Here are the rules and messages."; }
   return null;
@@ -378,7 +424,7 @@ export async function understand(text: string): Promise<string> {
   const s = setup();
   const products = s.products.map((p) => `${p.name} (excess ${excessText(p.excess)}; documents ${p.documents.map((x) => x.text).join(", ")}; steps ${p.steps.map((x) => x.text).join(", ")})`).join(" | ") || "not read yet";
   try {
-    const r = await sample.json(`You are Kato, guiding an insurer through setting up their claims and sales system. Your current question to them: "${prompt(s)}". Their products: ${products}. They said: "${text}". If they want something changed or opened, give the command that does it in one of these forms: "open <product>", "show the rules", "set the <product> excess to <n> percent minimum <amount>", "set the officer limit to <amount>", "set the manager limit to <amount>". Never approve for them: tell them to press Approve or say "approve". Otherwise answer briefly and plainly. No em dashes or emoji. Reply with JSON {"command": string or null, "reply": string}.`, { modelTier: "quick", cache: false });
+    const r = await sample.json(`You are Kato, guiding an insurer through setting up their claims and sales system. Your current question to them: "${prompt(s)}". Their products: ${products}. They said: "${text}". If they want something changed or opened, give the command that does it in one of these forms: "open <product>", "show the rules", "show fraud checks", "set the early check to <n> days stop", "turn off the <name> check", "set the <product> excess to <n> percent minimum <amount>", "set the officer limit to <amount>", "set the manager limit to <amount>". Never approve for them: tell them to press Approve or say "approve". Otherwise answer briefly and plainly. No em dashes or emoji. Reply with JSON {"command": string or null, "reply": string}.`, { modelTier: "quick", cache: false });
     const wanted = r?.command ? String(r.command) : "";
     const did = wanted && !/approve|go live/i.test(wanted) ? command(wanted) : null;
     return did || String(r?.reply ?? COMMANDS).replace(/\u2014/g, ", ");

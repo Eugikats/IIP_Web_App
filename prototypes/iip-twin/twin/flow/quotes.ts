@@ -92,7 +92,7 @@ export function declineApplication(a: Application, text = wording(refuseKey(a), 
 }
 
 export function payPremium(a: Application, how: string) {
-  a.paidRef = `SIM-${String(Date.now()).slice(-7)}`;
+  a.paidRef = `PAY-${String(Date.now()).slice(-7)}`;
   move(a, "issue", `Premium of ${money(a.premium)} received (${how}), reference ${a.paidRef}.`);
 }
 
@@ -101,7 +101,7 @@ export function issue(a: Application) {
   const list: any[] = db["/api/v1/customers"]?.b ?? [];
   const year = new Date().getFullYear();
   const code = { Motor: "MO", Medical: "ME", Agriculture: "AG", Life: "LI", General: "GE" }[a.line] ?? "GE";
-  a.policyNumber = `NSA/${code}/${year}/${String(100 + applications().filter((x) => x.policyNumber).length).padStart(5, "0")}`;
+  a.policyNumber = `${extra.prefix ?? "NSA"}/${code}/${year}/${String(100 + applications().filter((x) => x.policyNumber).length).padStart(5, "0")}`;
   const from = new Date();
   const to = new Date(from.getFullYear() + 1, from.getMonth(), from.getDate());
   const policy = { policyId: uid(), policyNumber: a.policyNumber, productLine: a.line, coverType: a.what, effectiveFrom: from.toISOString().slice(0, 10), effectiveTo: to.toISOString().slice(0, 10) };

@@ -22,6 +22,54 @@ their performance claims are unverified.
    price or money.
 5. **Show why.** Each card names the records it came from.
 
+## Why connecting ChatGPT or Claude feels easy, and what set-up took from it
+
+Research date: 2026-12-15, from search results and product help pages.
+
+| Idea | Evidence | In set-up |
+|---|---|---|
+| One button, one window, done | Claude's Drive connection is Connect, sign in, allow, then it shows as connected ([Claude help](https://claude.com/docs/connectors/google/drive)) | Drive, SharePoint and WhatsApp are each a row with Connect. The window says what IIP can and cannot do |
+| Do not ask for what you can find | Each field before the first win is a reason to leave ([Appcues](https://www.appcues.com/blog/user-onboarding-guide), a vendor's view) | The company folder alone answers every opening question. The WhatsApp number is filled in from the company profile |
+| Show the work | People valued a wait more when they could see the effort ([Buell and Norton, 2011](https://pubsonline.informs.org/doi/10.1287/mnsc.1110.1376), five experiments) | Facts appear as they are found, with a count |
+| A head start | 34% finished a card that began part filled, 19% an empty one ([Nunes and Dreze, 2006](https://knowledge.wharton.upenn.edu/?p=5630)) | Steps tick off by themselves; starting with the folder completes the first at once |
+| Show less, offer more | Progressive disclosure ([Pendo, citing Nielsen](https://www.pendo.io/pendo-blog/onboarding-progressive-disclosure/)) | Each product is four sentences and one button. Details open on request |
+| Finish on something that works | Reach the first real use quickly (Appcues) | The last button is the insurer's own first claim |
+
+No study of insurer onboarding was found, so these are sound guesses to test with real insurers, not proof.
+
+## Fraud: who does this, and what IIP does
+
+Research date: 2026-12-15. Vendor results are the vendors' own claims.
+
+| Who | What they check | How they show it | Source |
+|---|---|---|---|
+| Shift Technology | Claims, documents and networks of people, with outside data | An alert with the reasons behind it; a person or an automatic flow follows. Claims a 75% hit rate and 115 insurers | [Guidewire on Shift](https://www.guidewire.com/de/resources/blog/industry-trends/driving-efficiencies-through-better-fraud-detection-shift-technology.md), search result |
+| FRISS | Indicators such as claim date and police report, expert rules, networks | A score with a sub-score and reason per indicator, high, average or low | [ServiceNow on FRISS](https://www.servicenow.com/docs/r/xanadu/financial-services-operations/insurance-claims/view-claim-fraud-score.html), read |
+| Verisk ClaimSearch | Photos reused across insurers, taken from the internet, or edited. In one sample, one photo was used on 44 claims | Flags on the claim | [Insurance Innovation Reporter](https://iireporter.com/verisk-launches-ai-powered-fraud-detection-analytics-to-identify-fraudulent-images/), search result |
+| Resistant AI | How a document was built, not what it says; over 500 signals | "Trusted, Warning, High Risk" rather than a score. Customers tune it by document type | [Resistant AI](https://resistant.ai/products/documents), read |
+
+What it looks like here: Uganda's regulator described staged accidents and thefts, inflated damage, and falsified
+diagnoses, with UGX 7 billion detected and stopped ([The Independent, 2023](https://independent.co.ug/regulator-medical-motor-incidents-dominate-insurance-fraud)).
+In Kenya, motor claims and forgery were 36 of 57 cases in January to September 2025, and forgery tripled
+([Capital FM](https://www.capitalfm.co.ke/business/2026/02/motor-accident-claims-forgery-top-insurance-fraud-cases/), search result).
+Lawyers warn insurers not to overcorrect and deny honest claims ([Debevoise, 2026](https://clsbluesky.law.columbia.edu/2026/01/28/debevoise-discusses-use-of-ai-generated-images-for-fake-insurance-claims-and-other-frauds/)).
+
+Decisions taken from this:
+
+1. **Three effects, not a ranking.** Each check stops the claim, tells the officer, or is off. A weight of 7 or 8 tells
+   nobody what to do, and two people would set it differently.
+2. **Say why, and the innocent explanation, every time.**
+3. **The insurer's own wording is the reason** where it has one; IIP's Uganda playbook (`FraudPlaybook.cs`) otherwise.
+4. **A person clears it.** Nothing is declined and the customer is not told they were flagged.
+
+What IIP already has: the playbook of 27 patterns, six fixed rules, picture checks on claims and a fraud agent that
+cites facts. What it lacks: insurer-set effects per check, checks taken from the wording, stopping a claim, and PDF
+checks. What no single insurer can do alone: spot one photo used at several insurers. That needs a shared register,
+best led by the regulator or the insurers' association.
+
+Limits: an editing program's mark is easy to remove, and a photograph of a fake paper has no history at all. A clean
+result is not proof. The strongest check is still asking the issuer.
+
 ## Further ideas, not built
 
 - Rank renewals by how likely each customer is to lapse (needs payment and claim history over more than a year).

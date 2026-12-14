@@ -104,7 +104,7 @@ export function sendForApproval(id: string) {
 export function approve(id: string) {
   const s = settlement(id);
   // One person is testing every role here, so the record says which role approved.
-  s.approvedBy = s.sentByYou ? `the ${approverOf(id).toLowerCase()} (test)` : `you, as ${approverOf(id).toLowerCase()}`;
+  s.approvedBy = s.sentByYou ? `the ${approverOf(id).toLowerCase()}` : `you, as ${approverOf(id).toLowerCase()}`;
   const open = approvalsFor(id).find((a) => ["Pending", "Approved"].includes(a.status) && !a.executedAt);
   if (open) {
     if (open.status === "Pending") run(`/api/v1/approvals/${open.approvalId}/approve`, [open.approvalId, "approve"]);
@@ -158,7 +158,7 @@ export function disputeOffer(id: string) {
 export function pay(id: string) {
   const s = settlement(id);
   s.paidAt = now();
-  s.reference = `SIM-${String(Date.now()).slice(-7)}`;
+  s.reference = `PAY-${String(Date.now()).slice(-7)}`;
   d.addEvent(id, "settlement.paid", `Payment of ${money(s.amount ?? 0)} confirmed, reference ${s.reference}.`, "Finance");
   d.setStatus(id, "Settled", `Paid ${money(s.amount ?? 0)}.`);
   d.tellCustomer(d.claim(id).customerPhone, fill(wording(paidKey(id, s.amount ?? 0), paidText(id, s.amount ?? 0)), { reference: s.reference }));

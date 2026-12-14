@@ -53,6 +53,9 @@ const SECTIONS: [string, RegExp][] = [
 
 export function readSimply(file: string, text: string): Found[] {
   const out: Found[] = [];
+  // A paper about one class keeps it: a heading such as "Fire" inside a motor wording does not change the subject.
+  const only = classesIn(file).length === 1;
+  const rates = /rate|premium|tariff/i.test(file);
   let line = classesIn(file)[0] ?? classesIn(text.slice(0, 400))[0] ?? "";
   let section = "";
   let page: string | undefined;
@@ -61,11 +64,18 @@ export function readSimply(file: string, text: string): Found[] {
     if (!row) continue;
     const p = row.match(/^Page (\d+)$/i);
     if (p) { page = p[1]; continue; }
+    if (rates && row.includes(" | ")) {
+      const cells = row.split("|").map((c) => c.trim());
+      const named = classesIn(cells[0])[0];
+      const percent = cells.slice(1).map((c) => c.match(/^([\d.]+)\s*%$/)?.[1]).find(Boolean);
+      if (named && percent) out.push({ kind: "rate", line: named, label: cells[0], percent: Number(percent), source: { file, quote: cells.filter(Boolean).join(", ") } });
+      continue;
+    }
     const clause = row.match(/^(?:\d+(?:\.\d+)+|[-*•]|\(?[a-z]\))\.?\s+(.*)$/i);
     if (!clause) {
       if (row.length > 90 || /[.;:]$/.test(row)) continue;
       const heading = row.replace(/^\d+\.?\s+/, "");
-      line = classesIn(heading)[0] ?? line;
+      if (!only) line = classesIn(heading)[0] ?? line;
       section = SECTIONS.find(([, test]) => test.test(heading))?.[0] ?? (/^\d+\.?\s/.test(row) ? "" : section);
       continue;
     }
@@ -75,7 +85,7 @@ export function readSimply(file: string, text: string): Found[] {
     const percent = body.match(/([\d.]+)\s*%/);
     const stated = ruleIn(body);
     if (section === "cover" || section === "exclusion") add({ kind: section, label: upper(body) });
-    else if (section === "document") { const doc = documentFor(body); if (doc) add({ kind: "document", label: doc[1], required: !/\b(where|if|optional)\b/i.test(body) }); }
+    else if (section === "document") { const doc = documentFor(body); if (doc) add({ kind: "document", label: doc[1], required: !/\b(where|if|optional|for (theft|fire))\b/i.test(body) }); }
     else if (section === "question") add({ kind: "question", label: upper(body) });
     else if (section === "excess") { if (percent) add({ kind: "excess", label: upper(body), percent: Number(percent[1]), min: shillings(body) ?? 0 }); }
     else if (section === "step") { const m = body.match(/^([^:]+):\s*([^,]+)(?:.*?(\d+)\s*(?:working\s*)?days?)?/i); if (m) add({ kind: "step", label: upper(m[1]), who: upper(m[2]), days: m[3] ? Number(m[3]) : undefined }); }
@@ -120,13 +130,19 @@ async function readWithClaude(file: string, text: string): Promise<Found[] | nul
 export async function read(files: { name: string; text: string }[], progress: (file: string, found: Found[]) => void): Promise<Reading> {
   const found: Found[] = [];
   let by: Reading["by"] = "simple";
-  for (const f of files) {
-    let facts: Found[] | null = null;
-    try { facts = await readWithClaude(f.name, f.text); } catch { /* the simple reader takes over */ }
-    if (facts?.length) by = "claude"; else facts = readSimply(f.name, f.text);
-    found.push(...facts);
-    progress(f.name, facts);
-    await new Promise((r) => setTimeout(r, 500));
-  }
+  const results = new Map<string, Found[]>();
+  const queue = [...files];
+  // Three at a time, so a whole folder does not take three times as long.
+  await Promise.all([0, 1, 2].map(async () => {
+    for (let f = queue.shift(); f; f = queue.shift()) {
+      let facts: Found[] | null = null;
+      try { facts = await readWithClaude(f.name, f.text); } catch { /* the simple reader takes over */ }
+      if (facts?.length) by = "claude"; else facts = readSimply(f.name, f.text);
+      results.set(f.name, facts);
+      progress(f.name, facts);
+      await new Promise((r) => setTimeout(r, 450));
+    }
+  }));
+  for (const f of files) found.push(...(results.get(f.name) ?? []));
   return { found, by };
 }

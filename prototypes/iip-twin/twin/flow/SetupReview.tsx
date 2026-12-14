@@ -9,7 +9,7 @@ import { RULES, type RuleKey } from "./rules";
 import * as s from "./setup";
 
 /** Where a value came from: the sentence in their document, or that it is only a suggestion. */
-function From({ entry }: { entry: { source?: { file: string; quote: string; page?: string }; suggested?: string } }) {
+export function From({ entry }: { entry: { source?: { file: string; quote: string; page?: string }; suggested?: string } }) {
   const [open, setOpen] = useState(false);
   if (entry.source) return (
     <span className="tw-from">
@@ -52,9 +52,27 @@ function FormPreview({ p }: { p: s.Product }) {
   );
 }
 
+/** The whole product in a few plain sentences: enough to approve, or to notice that something is off. */
+function Story({ p }: { p: s.Product }) {
+  const step = (test: RegExp) => p.steps.find((x) => test.test(x.text));
+  const pay = step(/\bpay\b|payment/i), ack = step(/acknowledg/i), ok = step(/approv/i), visit = step(/assessor|visit/i);
+  const days = (n: number | null | undefined) => (n ? ` within ${n} working day${n === 1 ? "" : "s"}` : "");
+  const must = p.documents.filter((x) => x.required).map((x) => x.text.toLowerCase());
+  return (
+    <p className="tw-story">
+      When someone claims, you answer{days(ack?.days)} and ask for {must.length} thing{must.length === 1 ? "" : "s"}: {must.join(", ")}.
+      {visit ? ` ${/appoint|send/i.test(visit.text) ? "An assessor is appointed" : `${visit.who} visits`}${days(visit.days)}.` : ""} {ok ? `${ok.who} approves` : "Someone approves"}, and {pay?.who.toLowerCase() ?? "finance"} pays{days(pay?.days)}.
+      {p.excess.percent || p.excess.min ? ` The customer carries the first ${p.excess.percent}%, at least ${money(p.excess.min)}.` : " There is no excess."} The premium is {p.rate.percent}% a year.
+    </p>
+  );
+}
+
 export function ProductReview({ p }: { p: s.Product }) {
   useActivity();
   const [preview, setPreview] = useState(false);
+  const [all, setAll] = useState(false);
+  const every = [...p.steps, ...p.documents, ...p.questions, ...p.covers, ...p.exclusions, p.excess, p.rate];
+  const unsure = every.filter((x) => !x.source && x.suggested !== "Your answer");
   const touch = () => s.changed(p);
   const without = <K extends "covers" | "exclusions" | "documents" | "questions" | "steps">(key: K, id: string) => { (p as any)[key] = p[key].filter((x) => x.id !== id); touch(); };
   const remove = (key: "covers" | "exclusions" | "documents" | "questions" | "steps", x: { id: string; text: string }) => <button type="button" className="tw-remove tw-inline" aria-label={`Remove ${x.text || "this line"}`} onClick={() => without(key, x.id)}>Remove</button>;
@@ -64,10 +82,20 @@ export function ProductReview({ p }: { p: s.Product }) {
   return (
     <div data-testid="product-review">
       <div className="tw-head">
-        <div><h2>{p.name}</h2><p>{p.fromDocuments ? "Read from your documents. Type over anything that is wrong." : "Not in your documents. This is a suggested start: check all of it."}</p></div>
+        <div><h2>{p.name}</h2><p>{p.fromDocuments ? `${every.length - unsure.length} of ${every.length} details come straight from your papers.` : "Not in your papers. This is a suggested start."}</p></div>
         <StatusPill tone={p.approved ? "success" : "warning"} label={p.approved ? "Approved" : "Needs your approval"} />
       </div>
 
+      <section className="tw-part">
+        <Story p={p} />
+        {unsure.length > 0 && <><h3>Worth a look</h3><p className="tw-part-hint">Your papers do not say this, so I filled it in.</p><ul className="tw-rows">{unsure.slice(0, 6).map((x) => <li key={x.id}>{x.text}{"days" in x && x.days ? `, ${x.days} working days` : ""}<From entry={x} /></li>)}</ul>{unsure.length > 6 && <p className="tw-part-hint">And {unsure.length - 6} more.</p>}</>}
+        <div className="tw-foot">
+          {!p.approved && <Button variant="primary" disabled={open} onClick={() => s.approveProduct(p.line)}>Approve {p.name.toLowerCase()}</Button>}
+          <Button variant="secondary" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Hide the details" : "See and change the details"}</Button>
+          {open && !p.approved && <p>Answer my question first.</p>}
+        </div>
+      </section>
+      {all && <>
       <Section title="When a customer claims" hint="The steps, who does each one, and how many working days they have." add={() => { p.steps.push({ id: fresh(), text: "", who: "Claims officer", days: null, suggested: "Your answer" }); touch(); }}>
         <ol className="tw-claim-steps">
           {p.steps.map((x) => (
@@ -134,10 +162,7 @@ export function ProductReview({ p }: { p: s.Product }) {
         ))}
       </div>
 
-      <div className="tw-foot">
-        {p.approved ? <p>Approved. Changing anything asks you to approve it again.</p> : <Button variant="primary" disabled={open} onClick={() => s.approveProduct(p.line)}>Approve {p.name.toLowerCase()}</Button>}
-        {open && !p.approved && <p>Answer my question first.</p>}
-      </div>
+      </>}
     </div>
   );
 }
@@ -190,7 +215,9 @@ export function Summary() {
     ["Assessor", `For any loss above ${money(r.assessorAbove.value)}`],
     ...state.products.filter((p) => p.excess.percent || p.excess.min).map((p): [string, string] => [`${p.name} excess`, s.excessText(p.excess)]),
     ["Cover starts", "When the premium is received"],
-    ["WhatsApp", state.whatsapp.done ? `${state.whatsapp.number} (practice connection)` : "Not connected yet"],
+    ["Fraud checks", `${state.fraud.filter((f) => f.level === "stop").length} stop a claim until someone looks, ${state.fraud.filter((f) => f.level === "tell").length} tell the officer`],
+    ["Customers", state.customers ? `${state.customers.length} policies from your register` : "None brought in"],
+    ["WhatsApp", state.whatsapp.done ? `${state.whatsapp.number}` : "Not connected yet"],
   ];
   return (
     <div data-testid="setup-summary">
@@ -198,7 +225,7 @@ export function Summary() {
       <dl className="tw-summary">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <div className="tw-foot">
         {state.live
-          ? <Button variant="primary" onClick={() => window.dispatchEvent(new CustomEvent("tw-phone"))}>Send a test claim on WhatsApp</Button>
+          ? <Button variant="primary" onClick={() => window.dispatchEvent(new CustomEvent("tw-phone"))}>Make the first claim on WhatsApp</Button>
           : <Button variant="primary" onClick={() => s.goLive()}>Go live</Button>}
         {!state.whatsapp.done && <Button variant="secondary" onClick={() => { state.whatsapp.skipped = false; s.carryOn(); }}>Connect WhatsApp</Button>}
       </div>
