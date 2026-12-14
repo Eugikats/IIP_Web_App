@@ -194,6 +194,7 @@ if (openClaim) {
   await asks("the old claim page");
   await go(`/app/claims/${openClaim}/extraction`);
   await asks("the extraction review");
+  check("Extraction review opens a document with its read values", await page.locator('#portal [data-testid="extracted-field"]').count() > 0);
 }
 
 // Every screen in the menu.

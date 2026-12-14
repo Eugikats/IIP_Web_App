@@ -81,6 +81,10 @@ node prototypes/iip-twin/tools/assistant.mjs <screenshot folder>  # assistant ca
   the claim and policy and asks only for the rest, by class of insurance. The product's claimant link
   (`ClaimLinkPolicy`, 24 hours, single use) takes documents today but has no claim form. The questions in
   `twin/flow/form.ts` are a first draft and need the insurer's own form before porting.
+- **Extraction review opens with real information:** reached from a claim, it shows the first document still to be
+  checked (or the first one), its picture and the values read from it, with the claim reference and status in words.
+  A claim with no documents says so. In the product the same page says the link is invalid unless a document is
+  named in the address, so this is a fix to port (`changes.mjs`, 2b and 2c).
 - **Works on a phone** (checked at 320, 390 and 768 pixels): tables become one card per row, touch targets are
   44px, the stage line shows numbers with the current step named, Today's buttons sit under the words, the quotes
   page shows the list and then one record, and the pop-up is one short bar that opens Today without sending.

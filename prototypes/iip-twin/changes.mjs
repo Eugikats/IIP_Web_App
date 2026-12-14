@@ -55,6 +55,25 @@ const fixes = [
   ["lovable-pages/ClaimsQueue.tsx", 'return sla !== "normal";', 'return sla.includes("risk") || sla.includes("breach");'],
 ];
 
+// 2b. Extraction review opened from a claim, with no document named, said the link was invalid. It now opens the
+// first document still to be checked, and a claim with no documents says so.
+const review = "lovable-pages/DocumentExtraction.tsx";
+fixes.push(
+  [review, "if (!validDocumentId) { setSelectedId(null); return; }", "if (requestedDocumentId && !validDocumentId) { setSelectedId(null); return; }"],
+  [review, "setSelectedId(documents.find((document) => document.documentId === requestedDocumentId)?.documentId ?? null);",
+    "const chosen = requestedDocumentId\n      ? documents.find((document) => document.documentId === requestedDocumentId)\n      : documents.find((document) => !document.extractionApproved && document.fields.length > 0) ?? documents[0];\n    setSelectedId(chosen?.documentId ?? null);"],
+  [review, '!validDocumentId ? "This document link is invalid or incomplete." : error ?? "The document was not found on this claim, or is no longer accessible."',
+    'requestedDocumentId && !validDocumentId ? "This document link is invalid or incomplete." : error ?? (documents.length === 0 ? "No documents have been received on this claim yet." : "The document was not found on this claim, or is no longer accessible.")'],
+);
+
+// 2c. The same screen printed the claim's long id, the status's code name and the file's media type.
+fixes.push(
+  [review, /^(?=import )/m, 'import { claimReference, humanizeIdentifier } from "@/lib/format";\n'],
+  [review, /Claim \$\{caseId\}/g, "Claim ${claimReference(caseId)}"],
+  [review, "<StatusBadge status={selected.processingStatus} />", "<StatusBadge status={humanizeIdentifier(selected.processingStatus)} />"],
+  [review, "{selected.contentType} · {(selected.fileSizeBytes", "{(selected.fileSizeBytes"],
+);
+
 // 3. The new screens in the menu, and open to every role in the twin.
 const menu = [
   ["lib/roles.ts", "const rule = ROUTE_ACCESS.find(", "if (/^\\/app\\/(today|quotes|pricing|how)\\b/.test(path)) return true;\n  const rule = ROUTE_ACCESS.find("],
