@@ -54,7 +54,7 @@ async function look(name, shot = true) {
 
 const claims = await page.evaluate(async () => (await (await fetch("/api/v1/claims")).json()).map((c) => ({ id: c.claimId, status: c.status })));
 const review = claims.find((c) => c.status === "ReadyForReview").id;
-const screens = ["today", "claims", `claims/${review}`, `claims/${review}?old=1`, `claims/${review}/extraction`, "quotes", "work-items", "pricing", "acquisition", "how", "workspace", "customers", "documents", "underwriting", "retention", "audit", "channels", "communications", "brief", "fraud", "platform/automations"];
+const screens = ["today", "claims", `claims/${review}`, `claims/${review}?old=1`, `claims/${review}/extraction`, "quotes", "work-items", "pricing", "acquisition", "how", "setup", "workspace", "customers", "documents", "underwriting", "retention", "audit", "channels", "communications", "brief", "fraud", "platform/automations"];
 for (const s of screens) {
   await go(`/app/${s}`);
   await look(s.replace(review, "claim").replace(/[^a-z0-9]+/gi, "-"));

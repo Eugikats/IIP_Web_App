@@ -6,6 +6,14 @@ export type Step = { title: string; who: string; system: string; then: string; p
 export type Journey = { key: string; title: string; starts: string; ends: string; steps: Step[] };
 
 export const journeys: Journey[] = [
+  { key: "setup", title: "Setting up", starts: "An insurer signs up.", ends: "Its own products, rules, claim steps and messages are approved and live.", steps: [
+    { title: "Talk about the business", who: "You", system: "Asks one question at a time, by voice or text, and recommends where to start.", then: "Answer in a sentence.", path: "/app/setup", product: "no" },
+    { title: "Give the documents", who: "You", system: "Takes files from the computer, Drive or SharePoint and reads them.", then: "Automatic once they are in.", path: "/app/setup", product: "partly" },
+    { title: "Settle what is unclear", who: "You", system: "Asks when two documents disagree or a limit is missing. It never picks for you.", then: "Choose one.", path: "/app/setup", product: "no" },
+    { title: "Check and approve", who: "You", system: "Shows products, claim steps, documents, claim form, excess, limits and messages, each with the sentence it came from.", then: "Change anything, then approve each product.", path: "/app/setup", product: "partly" },
+    { title: "Connect WhatsApp", who: "You", system: "Keeps the number you use now, or adds a new one, through Meta's own window.", then: "Confirm on the phone.", path: "/app/setup", product: "partly" },
+    { title: "Go live", who: "You", system: "Uses the approved rules for new claims and quotes. Open claims keep their old rules.", then: "Send yourself a test claim.", path: "/app/setup", product: "no" },
+  ] },
   { key: "pricing", title: "Pricing", starts: "A period of premiums and claims has passed.", ends: "New rates are used by every new quote.", steps: [
     { title: "Gather experience", who: "Automation", system: "Adds up premium, claims paid and policies by class.", then: "Nothing to do.", path: "/app/pricing", product: "no" },
     { title: "Propose a rate change", who: "Automation", system: "Compares claims to premium against the target and drafts a new rate where it is far off.", then: "The proposal appears in Today and Pricing.", path: "/app/pricing", product: "no" },
@@ -28,10 +36,11 @@ export const journeys: Journey[] = [
   { key: "claim", title: "Claim to completion", starts: "A customer says something happened.", ends: "Paid or declined, the customer told, and the figures passed to pricing.", steps: [
     { title: "Reported", who: "Customer", system: "Kato takes consent and the story and creates the claim.", then: "Automatic.", path: "/app/claims", product: "yes" },
     { title: "Documents", who: "Customer", system: "Sends the claim form as a secure link with what is known already filled in, asks for the other documents and drafts the reminder.", then: "Moves on when the form and documents are in.", path: "/app/claims", product: "yes" },
-    { title: "Review", who: "Claims officer", system: "Reads the documents, writes the summary and checks cover.", then: "Send for approval.", path: "/app/claims", product: "yes" },
-    { title: "Approval", who: "Approver", system: "Puts evidence and assessed amount in front of the approver, with the claim pack to download.", then: "Approve, send back, or decline with a drafted letter.", path: "/app/work-items", product: "partly" },
-    { title: "Offer", who: "Claims officer", system: "Works out the amount from the documents less the excess.", then: "Send the offer. The customer accepts, or an officer is pinged on WhatsApp to call.", path: "/app/claims", product: "no" },
-    { title: "Payment", who: "Finance", system: "Prepares the payment request.", then: "Confirm the payment reference. Needs the finance system.", path: "/app/claims", product: "no" },
+    { title: "Review", who: "Claims officer", system: "Reads the documents, writes the summary, and checks the policy was in force on the day and the loss was not claimed twice.", then: "Send for approval, or appoint an assessor.", path: "/app/claims", product: "partly" },
+    { title: "Assessor", who: "Assessor", system: "Asked for when no amount is stated or it is above the insurer's threshold. The assessed figure replaces the estimate.", then: "Moves on when the report is in.", path: "/app/claims", product: "no" },
+    { title: "Approval", who: "Officer, manager or head of claims, by amount", system: "Never the person who prepared it. Puts evidence and assessed amount in front of the approver, with the claim pack to download.", then: "Approve, send back, or decline with a drafted letter.", path: "/app/work-items", product: "partly" },
+    { title: "Offer", who: "Claims officer", system: "Works out the assessed amount less the approved excess, and shows the date it is due.", then: "Send the offer. The customer accepts, or an officer is pinged on WhatsApp to call.", path: "/app/claims", product: "no" },
+    { title: "Payment", who: "Finance", system: "Prepares the payment request and shows the date it is due for that amount.", then: "Confirm the payment reference. Needs the finance system.", path: "/app/claims", product: "no" },
     { title: "Completed", who: "Automation", system: "Marks the claim settled, tells the customer, asks for a rating and updates pricing.", then: "Nothing to do.", path: "/app/pricing", product: "partly" },
   ] },
   { key: "daily", title: "A working day", starts: "You sign in.", ends: "Everything that needed a person has been decided.", steps: [

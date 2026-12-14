@@ -66,6 +66,7 @@ export function items(): Item[] {
     const task = callBackFor(ref);
     return !task ? "No officer pinged yet." : task.doneAt ? `${task.officer} has called.` : task.takenAt ? `${task.officer} is on it.` : `${task.officer} was pinged on WhatsApp and has not taken it yet.`;
   };
+  const problems = (id: string) => claim.coverChecks(id).filter((x) => !x.ok).map((x) => `Look at this: ${x.label}.`);
   const about = (c: any) => `${c.customerName}, ${String(c.productLine).toLowerCase()} claim ${d.ref(c.claimId)}`;
 
   for (const c of at(5)) {
@@ -77,14 +78,19 @@ export function items(): Item[] {
     if (s.disputedAt) { out.push({ id: `dispute:${c.claimId}:${s.disputedAt}`, group: "check", kind: "Offer refused", title: `Call ${c.customerName}: the offer was not accepted`, why: [about(c), callStatus(c.claimId)], path: path(c.claimId) }); continue; }
     if (s.offerSentAt) continue;
     const a = claim.assessed(c.claimId);
-    const net = a ? a.gross - claim.excessOf(a.gross, c.productLine) : 0;
-    out.push({ id: `offer:${c.claimId}`, group: "approve", kind: "Offer", title: a ? `Send an offer of ${claim.money(net)} to ${c.customerName}` : `Set the offer for ${c.customerName}`, why: a ? [`${about(c)} is approved.`, `${claim.money(a.gross)} on ${a.from}${claim.excessOf(a.gross, c.productLine) ? ", less the sample excess" : ""}.`] : [`${about(c)} is approved.`, "No document states an amount, so a person has to enter it."], primary: a ? "Send offer" : undefined, message: a ? { id: claim.offerKey(c.claimId, net), text: claim.offerText(c.claimId, net) } : undefined, run: a ? () => claim.sendOffer(c.claimId, net) : undefined, path: path(c.claimId) });
+    const net = a ? a.gross - claim.excessOf(a.gross, c.claimId) : 0;
+    out.push({ id: `offer:${c.claimId}`, group: "approve", kind: "Offer", title: a ? `Send an offer of ${claim.money(net)} to ${c.customerName}` : `Set the offer for ${c.customerName}`, why: a ? [`${about(c)} is approved.`, `${claim.money(a.gross)} on ${a.from}${claim.excessOf(a.gross, c.claimId) ? ", less the excess" : ""}.`] : [`${about(c)} is approved.`, "No document states an amount, so a person has to enter it."], primary: a ? "Send offer" : undefined, message: a ? { id: claim.offerKey(c.claimId, net), text: claim.offerText(c.claimId, net) } : undefined, run: a ? () => claim.sendOffer(c.claimId, net) : undefined, path: path(c.claimId) });
   }
   for (const c of at(3).slice(0, 3)) {
-    out.push({ id: `approve:${c.claimId}`, group: "approve", kind: "Claim approval", title: `Approve ${c.customerName}'s ${String(c.productLine).toLowerCase()} claim`, why: [d.ref(c.claimId), `${d.docsOf(c.claimId).length} documents on file, ${d.missingDocuments(c.claimId).length} missing.`, c.status === "Escalated" ? "Escalated to a supervisor." : `Risk: ${String(c.riskLevel).toLowerCase()}.`], primary: "Approve", run: () => claim.approve(c.claimId), message: d.claim(c.claimId)?.customerPhone ? statusNote("ReadyForExport") : undefined, path: path(c.claimId) });
+    out.push({ id: `approve:${c.claimId}`, group: "approve", kind: "Claim approval", title: `Approve ${c.customerName}'s ${String(c.productLine).toLowerCase()} claim`, why: [d.ref(c.claimId), `${d.docsOf(c.claimId).length} documents on file, ${d.missingDocuments(c.claimId).length} missing.`, c.status === "Escalated" ? "Escalated to a supervisor." : `Risk: ${String(c.riskLevel).toLowerCase()}. Needs the ${claim.approverOf(c.claimId).toLowerCase()}.`, ...problems(c.claimId)], primary: problems(c.claimId).length ? undefined : claim.settlement(c.claimId).sentByYou ? `Approve as ${claim.approverOf(c.claimId).toLowerCase()}` : "Approve", run: () => claim.approve(c.claimId), message: d.claim(c.claimId)?.customerPhone ? statusNote("ReadyForExport") : undefined, path: path(c.claimId) });
   }
   for (const c of at(2).slice(0, 3)) {
-    out.push({ id: `review:${c.claimId}`, group: "approve", kind: "Ready for review", title: `Send ${c.customerName}'s claim for approval`, why: [`${d.ref(c.claimId)}: every required document is in.`, "Summary and checks are prepared for the approver."], primary: "Send for approval", run: () => claim.sendForApproval(c.claimId), message: d.claim(c.claimId)?.customerPhone && c.status !== "Escalated" ? statusNote("PendingApproval") : undefined, path: path(c.claimId) });
+    if (claim.needsAssessor(c.claimId)) {
+      const asked = claim.settlement(c.claimId).assessorAt;
+      if (!asked) out.push({ id: `assess:${c.claimId}`, group: "approve", kind: "Assessor", title: `Appoint an assessor for ${c.customerName}'s claim`, why: [about(c), claim.stated(c.claimId) ? `${claim.money(claim.stated(c.claimId)!.gross)} is above your assessor threshold.` : "No document states an amount.", ...problems(c.claimId)], primary: "Appoint assessor", run: () => claim.appointAssessor(c.claimId), path: path(c.claimId) });
+      continue;
+    }
+    out.push({ id: `review:${c.claimId}`, group: "approve", kind: "Ready for review", title: `Send ${c.customerName}'s claim for approval`, why: [`${d.ref(c.claimId)}: every required document is in.`, "Summary and checks are prepared for the approver.", ...problems(c.claimId)], primary: "Send for approval", run: () => claim.sendForApproval(c.claimId), message: d.claim(c.claimId)?.customerPhone && c.status !== "Escalated" ? statusNote("PendingApproval") : undefined, path: path(c.claimId) });
   }
 
   const waiting = at(1).filter((c) => d.claim(c.claimId)?.customerPhone && !(extra.reminded as Record<string, string> | undefined)?.[c.claimId]);

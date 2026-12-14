@@ -70,9 +70,13 @@ if (!(await nextCard().count())) await go(`/app/claims/${await page.evaluate(asy
 await page.waitForTimeout(800);
 check((await step()) === "Step 3 of 7: Review", `documents in, claim is at ${await step()}`);
 await shot("claim-review");
+check(/In force on the day/.test(await nextCard().innerText()), "the claim is checked against the policy");
+await press("Appoint assessor");
+await press("Test: report arrives");
 await press("Send for approval");
 check((await step()).includes("Approval"), `after sending: ${await step()}`);
-await press("Approve");
+await nextCard().getByRole("button", { name: /^Approve as/ }).click();
+await page.waitForTimeout(700);
 check((await step()).includes("Offer"), `after one approval: ${await step()}`);
 await shot("claim-offer");
 console.log("     offer:", (await nextCard().innerText()).replace(/\n/g, " / ").slice(0, 300));
@@ -194,11 +198,11 @@ if (openClaim) {
   await asks("the old claim page");
   await go(`/app/claims/${openClaim}/extraction`);
   await asks("the extraction review");
-  check("Extraction review opens a document with its read values", await page.locator('#portal [data-testid="extracted-field"]').count() > 0);
+  check((await page.locator('#portal [data-testid="extracted-field"]').count()) > 0, "extraction review opens a document with its read values");
 }
 
 // Every screen in the menu.
-for (const to of ["/app/today", "/app/claims", "/app/quotes", "/app/work-items", "/app/pricing", "/app/acquisition", "/app/how", "/app/workspace", "/app/customers", "/app/documents", "/app/underwriting", "/app/retention", "/app/audit", "/app/channels", "/app/communications", "/app/brief", "/app/fraud", "/app/platform/automations"]) {
+for (const to of ["/app/today", "/app/claims", "/app/quotes", "/app/work-items", "/app/pricing", "/app/acquisition", "/app/how", "/app/setup", "/app/workspace", "/app/customers", "/app/documents", "/app/underwriting", "/app/retention", "/app/audit", "/app/channels", "/app/communications", "/app/brief", "/app/fraud", "/app/platform/automations"]) {
   await go(to);
   const text = await main.innerText();
   check(!/could not be shown|There is no screen|don.t have access|not available for your role/i.test(text) && text.length > 80, to);

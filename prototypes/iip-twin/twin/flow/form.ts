@@ -2,6 +2,7 @@
 // that is shown to them, and only what is still unknown is asked. The link and its address are made up.
 import * as d from "../domain";
 import { extra, note, now, save } from "../store";
+import { liveProduct } from "./rules";
 
 export type Question = { key: string; label: string; type: "text" | "long" | "date" | "yesno" | "amount"; optional?: boolean };
 export type Filled = { at: string; answers: [string, string][] };
@@ -51,12 +52,14 @@ export function onFile(id: string): [string, string][] {
   return rows.filter(([, value]) => !!value);
 }
 
+export const questionsFor = (line: string): Question[] => [...(BY_LINE[line] ?? BY_LINE.General), ...(line === "Life" ? [] : COMMON)];
+
 export function questions(id: string): Question[] {
   const c = d.claim(id);
   const extraQuestions: Question[] = [];
   if (!c.incidentPlace && !c.motorFnolDetails?.accidentLocation) extraQuestions.push({ key: "place", label: "Where did it happen?", type: "text" });
   if (!c.incidentDescription) extraQuestions.push({ key: "story", label: "What happened?", type: "long" });
-  return [...extraQuestions, ...(BY_LINE[c.productLine] ?? BY_LINE.General), ...(c.productLine === "Life" ? [] : COMMON)];
+  return [...extraQuestions, ...((liveProduct(c.productLine, c.createdAt)?.questions as Question[] | undefined) ?? questionsFor(c.productLine))];
 }
 
 export const filled = (id: string): Filled | undefined => (extra.forms as Record<string, Filled> | undefined)?.[id];

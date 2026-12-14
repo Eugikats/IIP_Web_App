@@ -143,8 +143,10 @@ export default function Dock() {
     const show = (e: Event) => setViewed((e as CustomEvent<Viewed>).detail);
     const open = (e: Event) => setPreview((e as CustomEvent<string>).detail);
     window.addEventListener("tw-view", show);
+    const call = () => setPhone(true);
     window.addEventListener("tw-form", open);
-    return () => { window.removeEventListener("tw-view", show); window.removeEventListener("tw-form", open); };
+    window.addEventListener("tw-phone", call);
+    return () => { window.removeEventListener("tw-view", show); window.removeEventListener("tw-form", open); window.removeEventListener("tw-phone", call); };
   }, []);
   useEffect(() => {
     const open = window.open;
@@ -168,7 +170,7 @@ export default function Dock() {
       </nav>
       {phone && <Phone close={() => setPhone(false)} view={setViewed} />}
       {map && <Activity close={() => setMap(false)} />}
-      <PopUp quiet={phone || map || !!viewed || !!preview} />
+      <PopUp quiet={pathname === "/app/setup" || phone || map || !!viewed || !!preview} />
       {preview && (
         <div className="tw-over" role="dialog" aria-label="What the customer sees">
           <div className="tw-panel tw-handset"><SecureForm id={preview} close={() => setPreview(null)} /></div>

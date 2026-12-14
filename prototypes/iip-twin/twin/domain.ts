@@ -1,6 +1,7 @@
 import { fill, wording } from "./flow/messages";
 // What happens to the records when somebody acts. The claim status rules are copied from
 // InsuranceIntelligence.Domain/Cases/ClaimStatusTransitions.cs.
+import { liveProduct } from "./flow/rules";
 import { db, extra, note, now, patch, put, uid } from "./store";
 import { specimen, type Person, type PlacedField, formSheet } from "./specimens";
 
@@ -95,15 +96,18 @@ export function matrix(line: string): any[] {
   ];
 }
 
+/** What this claim needs: the approved set-up for claims reported since going live, else the product's own list. */
+const matrixOf = (id: string): any[] => { const c = claim(id); return liveProduct(c.productLine, c.createdAt)?.matrix ?? matrix(c.productLine); };
+
 export function missingDocuments(id: string): { documentType: string; label: string }[] {
   const have = new Set(docsOf(id).map((d) => d.documentType));
-  return matrix(claim(id).productLine).filter((m) => m.isRequired && !have.has(m.documentKey)).map((m) => ({ documentType: m.documentKey, label: m.customerLabel }));
+  return matrixOf(id).filter((m) => m.isRequired && !have.has(m.documentKey)).map((m) => ({ documentType: m.documentKey, label: m.customerLabel }));
 }
 
 export function checklist(id: string) {
   const c = claim(id);
   const have = new Set(docsOf(id).map((d) => d.documentType));
-  const all = matrix(c.productLine);
+  const all = matrixOf(id);
   const entry = (m: any) => ({ documentType: m.documentKey, label: m.customerLabel, received: have.has(m.documentKey) });
   const required = all.filter((m) => m.isRequired);
   const missing = missingDocuments(id);
@@ -147,6 +151,20 @@ export const fieldLabel = (name: string) => LABELS[name] ?? name.replace(/([a-z]
 
 /** The recorded documents have no file behind them: give each a specimen page and mark where its values are. */
 export function prepare() {
+  // Recorded policies often ended before the loss on their claim. Show them as renewed, except two open claims that
+  // are left alone so the cover check has something real to find.
+  let left = 2;
+  for (const c of claimsList()) {
+    if (claim(c.claimId)?.twin) continue;
+    for (const [key, answer] of Object.entries(db)) {
+      const policy = key.startsWith("/api/v1/customers/") && answer.b?.policies?.find((p: any) => p.policyNumber === c.policyNumber);
+      if (!policy || String(claim(c.claimId)?.incidentDate).slice(0, 10) <= String(policy.effectiveTo).slice(0, 10)) continue;
+      if (left > 0 && (c.status === "ReadyForReview" || c.status === "PendingApproval")) { left--; continue; }
+      const next = new Date(policy.effectiveTo);
+      next.setFullYear(next.getFullYear() + 1);
+      policy.effectiveTo = next.toISOString().slice(0, policy.effectiveTo.length);
+    }
+  }
   for (const [key, answer] of Object.entries(db)) {
     if (!/\/cases\/[^/]+\/documents$/.test(key) || !Array.isArray(answer.b)) continue;
     for (const doc of answer.b) {

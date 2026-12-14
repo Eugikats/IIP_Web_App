@@ -47,7 +47,7 @@ const tools = [
   { name: "how_processes_work", description: "The claim and policy journeys step by step: who acts, where, what happens next, and the known gaps.", execute: () => journeys },
   {
     name: "open_screen",
-    description: "Open a screen of the portal for the user, for example /app/today, /app/quotes, /app/pricing, /app/how, /app/claims, /app/work-items, /app/acquisition, /app/underwriting or a claim's path.",
+    description: "Open a screen of the portal for the user, for example /app/setup (set up the insurer), /app/today, /app/quotes, /app/pricing, /app/how, /app/claims, /app/work-items, /app/acquisition, /app/underwriting or a claim's path.",
     inputSchema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] },
     execute: ({ path }: any) => { navigate(String(path)); return "Opened."; },
   },

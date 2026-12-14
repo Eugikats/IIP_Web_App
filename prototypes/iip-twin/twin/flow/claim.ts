@@ -1,5 +1,6 @@
 // How a claim is completed: the steps after approval that the product does not have yet (offer, acceptance,
 // payment, closing) and the decline path, on top of the product's own claim statuses.
+import { approver, dueBy, liveProduct, payDays, rule, stepDays } from "./rules";
 import * as d from "../domain";
 import { actions } from "../actions";
 import { db, extra, note, now, patch, save } from "../store";
@@ -9,7 +10,7 @@ import * as form from "./form";
 
 export const STAGES = ["Reported", "Documents", "Review", "Approval", "Offer", "Payment", "Completed"] as const;
 
-export type Settlement = { amount?: number; offerSentAt?: string; acceptedAt?: string; disputedAt?: string; paidAt?: string; reference?: string; declined?: string };
+export type Settlement = { sentByYou?: boolean; approvedBy?: string; assessorAt?: string; assessed?: number; amount?: number; offerSentAt?: string; acceptedAt?: string; disputedAt?: string; paidAt?: string; reference?: string; declined?: string };
 export const settlement = (id: string): Settlement => ((extra.settlements ??= {})[id] ??= {});
 
 export const money = (n: number) => `UGX ${Math.round(n).toLocaleString("en-US")}`;
@@ -25,6 +26,11 @@ export function stageOf(id: string): number {
 
 /** What the loss is assessed at, only if a document says so. */
 export function assessed(id: string): { gross: number; from: string } | null {
+  const figure = settlement(id).assessed;
+  return figure ? { gross: figure, from: "the assessor's report" } : stated(id);
+}
+/** The amount a document states, before anybody has checked it. */
+export function stated(id: string): { gross: number; from: string } | null {
   for (const doc of d.docsOf(id)) {
     const field = (doc.fields ?? []).find((f: any) => f.name === "estimatedCostUgx" || f.name === "amount");
     const value = Number(String(field?.effectiveValue ?? field?.extractedValue ?? "").replace(/[^0-9]/g, ""));
@@ -32,7 +38,54 @@ export function assessed(id: string): { gross: number; from: string } | null {
   }
   return null;
 }
-export const excessOf = (gross: number, line: string) => (line === "Motor" ? Math.min(gross, Math.max(200_000, gross * 0.1)) : 0);
+/** The approved excess for this product; before set-up, a sample one on motor claims only. */
+export function excessOf(gross: number, id: string) {
+  const c = d.claim(id);
+  const set = liveProduct(c.productLine, c.createdAt);
+  const [percent, least] = set ? [set.excessPercent, set.excessMin] : c.productLine === "Motor" ? [10, 200_000] : [0, 0];
+  return Math.min(gross, Math.max(least, (gross * percent) / 100));
+}
+const payable = (id: string) => { const a = assessed(id); return a ? a.gross - excessOf(a.gross, id) : 0; };
+export const approverOf = (id: string) => approver(payable(id));
+
+/** What an officer checks before anything else: is there cover, and has this loss been claimed before? */
+export function coverChecks(id: string): { label: string; ok: boolean }[] {
+  const c = d.claim(id);
+  const all = Object.entries(db).flatMap(([k, v]) => (k.startsWith("/api/v1/customers/") && v.b?.policies ? v.b.policies : []));
+  const policy = all.find((p: any) => p.policyNumber === c.policyNumber);
+  const loss = String(c.incidentDate ?? "").slice(0, 10);
+  const from = String(policy?.effectiveFrom ?? "").slice(0, 10);
+  const to = String(policy?.effectiveTo ?? "").slice(0, 10);
+  const twins = d.claimsList().filter((x) => x.claimId !== id && x.policyNumber && x.policyNumber === c.policyNumber && String(d.claim(x.claimId)?.incidentDate).slice(0, 10) === loss);
+  return [
+    { label: policy ? `Policy ${c.policyNumber} found` : "No policy matches this claim", ok: !!policy },
+    ...(policy ? [{ label: loss >= from && loss <= to ? `In force on the day, ${day(loss)}` : `Not in force on ${day(loss)}: cover ran ${day(from)} to ${day(to)}`, ok: loss >= from && loss <= to }] : []),
+    { label: twins.length ? `Another claim has the same policy and date: ${twins.map((x) => d.ref(x.claimId)).join(", ")}` : "No other claim for the same policy and date", ok: !twins.length },
+  ];
+}
+const day = (iso: string) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "an unknown date");
+
+/** Property losses with no amount, or one above the insurer's threshold, go to an assessor before approval. */
+export const needsAssessor = (id: string) => {
+  const c = d.claim(id);
+  const a = stated(id);
+  return ["Motor", "General", "Agriculture"].includes(c.productLine) && !settlement(id).assessed && (!a || a.gross > rule("assessorAbove"));
+};
+export function appointAssessor(id: string) {
+  settlement(id).assessorAt = now();
+  d.addEvent(id, "assessor.appointed", "Assessor appointed and sent the documents.");
+  note(`${d.ref(id)}: assessor appointed.`);
+  save();
+}
+export function recordAssessment(id: string, amount: number) {
+  settlement(id).assessed = amount;
+  d.addEvent(id, "assessor.reported", `Assessor's report received: ${money(amount)}.`, "Assessor");
+  note(`${d.ref(id)}: assessed at ${money(amount)}.`);
+  save();
+}
+export const offerDue = (id: string) => { const c = d.claim(id); return dueBy(now(), stepDays(c.productLine, c.createdAt, /offer|decline/i, rule("offerDays"))); };
+export const assessorDue = (id: string) => { const c = d.claim(id); return dueBy(settlement(id).assessorAt ?? now(), stepDays(c.productLine, c.createdAt, /report/i, 5)); };
+export const payDue = (id: string) => { const c = d.claim(id); const s = settlement(id); return dueBy(s.acceptedAt ?? now(), stepDays(c.productLine, c.createdAt, /\bpay\b|payment/i, payDays(s.amount ?? 0))); };
 
 const approvalsFor = (id: string): any[] => (db["/api/v1/approvals"]?.b ?? []).filter((a: any) => a.caseId === id);
 const run = (path: string, params: string[], body: unknown = {}) => {
@@ -41,6 +94,7 @@ const run = (path: string, params: string[], body: unknown = {}) => {
 };
 
 export function sendForApproval(id: string) {
+  settlement(id).sentByYou = true;
   d.requestApproval(id, `Claim summary, ${d.docsOf(id).length} documents and the checks prepared for the approver.`);
   if (d.claim(id).status === "Escalated") d.addEvent(id, "approval.created", "Sent to a supervisor.");
   save();
@@ -48,12 +102,15 @@ export function sendForApproval(id: string) {
 
 /** One click approves and carries out the step. In the product today these are two separate actions. */
 export function approve(id: string) {
+  const s = settlement(id);
+  // One person is testing every role here, so the record says which role approved.
+  s.approvedBy = s.sentByYou ? `the ${approverOf(id).toLowerCase()} (test)` : `you, as ${approverOf(id).toLowerCase()}`;
   const open = approvalsFor(id).find((a) => ["Pending", "Approved"].includes(a.status) && !a.executedAt);
   if (open) {
     if (open.status === "Pending") run(`/api/v1/approvals/${open.approvalId}/approve`, [open.approvalId, "approve"]);
     run(`/api/v1/approvals/${open.approvalId}/execute-next-step`, [open.approvalId]);
   }
-  if (d.claim(id).status !== "ReadyForExport") d.setStatus(id, "ReadyForExport", "Approved.");
+  if (d.claim(id).status !== "ReadyForExport") d.setStatus(id, "ReadyForExport", `Approved by ${settlement(id).approvedBy ?? "you"}.`);
   save();
 }
 

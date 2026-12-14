@@ -76,7 +76,7 @@ fixes.push(
 
 // 3. The new screens in the menu, and open to every role in the twin.
 const menu = [
-  ["lib/roles.ts", "const rule = ROUTE_ACCESS.find(", "if (/^\\/app\\/(today|quotes|pricing|how)\\b/.test(path)) return true;\n  const rule = ROUTE_ACCESS.find("],
+  ["lib/roles.ts", "const rule = ROUTE_ACCESS.find(", "if (/^\\/app\\/(today|quotes|pricing|how|setup)\\b/.test(path)) return true;\n  const rule = ROUTE_ACCESS.find("],
   ["components/iip/Sidebar.tsx", /(export const RAIL_GROUPS[\s\S]*?items: \[)[\s\S]*?(\n    \],\n  \},\n\];)/, `$1
       { to: "/app/today", label: "Today", icon: TwToday },
       { to: "/app/claims", label: "Claims", icon: FileSearch },
@@ -84,10 +84,11 @@ const menu = [
       { to: "/app/work-items", label: "Approvals", icon: ListChecks },
       { to: "/app/pricing", label: "Pricing", icon: TwPricing },
       { to: "/app/acquisition", label: "Acquisition", icon: Building2 },
+      { to: "/app/setup", label: "Set up", icon: TwSetup },
       { to: "/app/how", label: "How it works", icon: TwHow },
       { to: "/app/workspace", label: "Ask", icon: Home },$2`],
   ["components/iip/Sidebar.tsx", '{ to: "/app/work-items", label: "Approvals", icon: ListChecks },\n      { to: "/app/channels"', '{ to: "/app/platform/automations", label: "Automations", icon: Bot },\n      { to: "/app/platform/workspaces", label: "Workspaces", icon: LayoutGrid },\n      { to: "/app/channels"'],
-  ["components/iip/Sidebar.tsx", /^/, 'import { Sparkles as TwToday, ReceiptText as TwQuotes, Calculator as TwPricing, Route as TwHow } from "lucide-react";\n'],
+  ["components/iip/Sidebar.tsx", /^/, 'import { Sparkles as TwToday, ReceiptText as TwQuotes, Calculator as TwPricing, Route as TwHow, Wand2 as TwSetup } from "lucide-react";\n'],
 ];
 
 // 4. Every drafted message can be edited and saved before it goes.

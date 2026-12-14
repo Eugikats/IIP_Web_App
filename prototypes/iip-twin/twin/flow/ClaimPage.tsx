@@ -12,6 +12,7 @@ import CallBack from "./CallBack";
 import * as form from "./form";
 import * as pack from "./pack";
 import { wording } from "./messages";
+import { rule } from "./rules";
 import { UpdateMessage } from "./PortalMessages";
 import { date, Draft, Message, Row, Steps, when, words } from "./ui";
 
@@ -29,16 +30,22 @@ function PackButton({ id }: { id: string }) {
   );
 }
 
+function Checks({ id }: { id: string }) {
+  return <ul className="m-0 list-none p-0" data-testid="cover-checks">{c.coverChecks(id).map((x) => <li key={x.label} className={x.ok ? "" : "font-semibold text-dls-warning-text"}>{x.ok ? "Passed: " : "Look at this: "}{x.label}.</li>)}</ul>;
+}
+
 function NextStep({ id }: { id: string }) {
   const claim = d.claim(id);
   const stage = c.stageOf(id);
   const s = c.settlement(id);
   const a = c.assessed(id);
-  const suggested = a ? Math.round(a.gross - c.excessOf(a.gross, claim.productLine)) : 0;
+  const suggested = a ? Math.round(a.gross - c.excessOf(a.gross, id)) : 0;
   const startAt = s.amount ?? suggested;
   const [amount, setAmount] = useState(startAt ? startAt.toLocaleString("en-US") : "");
   const [ground, setGround] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [report, setReport] = useState("");
+  const reported = Number(report.replace(/[^0-9]/g, ""));
   const value = Number(amount.replace(/[^0-9]/g, ""));
   const missing = d.missingDocuments(id);
   const sheet = d.checklist(id);
@@ -83,21 +90,44 @@ function NextStep({ id }: { id: string }) {
     </>
   ), <><Button variant="primary" disabled={editing} onClick={() => c.remind(id)}>{reminded ? "Send again" : "Send reminder"}</Button><Button variant="secondary" onClick={() => c.receiveMissing(id)}>Test: customer sends them</Button>{declineButton}</>);
 
+  if (stage === 2 && c.needsAssessor(id)) {
+    const before = c.stated(id);
+    if (!s.assessorAt) return card("Claims officer", "Appoint an assessor", (
+      <>
+        <Checks id={id} />
+        <p className="m-0 mt-2">{before ? `${c.money(before.gross)} on ${before.from} is above ${c.money(rule("assessorAbove"))}, so an assessor looks at it first.` : "No document states an amount, so an assessor has to work it out."} They get the documents on this claim.</p>
+      </>
+    ), <><Button variant="primary" onClick={() => c.appointAssessor(id)}>Appoint assessor</Button>{declineButton}</>);
+    return card("Assessor", "Waiting for the assessor's report", (
+      <>
+        <p className="m-0">Appointed {when(s.assessorAt)}. The report is due by {c.assessorDue(id)}.</p>
+        <label className="mt-2 block">Amount in the report (UGX)
+          <input className="mt-1 block w-48 rounded-dls-control border border-dls-border-input bg-dls-surface px-3 py-2 text-[13px]" inputMode="numeric" value={report} onChange={(e) => setReport(e.target.value)} placeholder="Assessed amount" />
+        </label>
+      </>
+    ), <><Button variant="primary" disabled={!reported} onClick={() => c.recordAssessment(id, reported)}>Save the assessed amount</Button><Button variant="secondary" onClick={() => c.recordAssessment(id, Math.round((before?.gross ?? 2_800_000) * 0.92 / 1000) * 1000)}>Test: report arrives</Button>{declineButton}</>);
+  }
+
   if (stage === 2) return card("Claims officer", "Check the evidence and send for approval", (
+    <>
+    <Checks id={id} />
     <ul className="m-0 list-none p-0">
       <li>{sheet.requiredReceived} of {sheet.requiredTotal} required documents received.</li>
       <li>Risk: {String(claim.riskLevel).toLowerCase()}. Service standard: {words(sla).toLowerCase()}.</li>
-      <li>{a ? `${c.money(a.gross)} stated on ${a.from}.` : "No document states an amount yet."}</li>
+      <li>{a ? `${c.money(a.gross)} on ${a.from}.` : "No document states an amount yet."} Approval goes to: {c.approverOf(id).toLowerCase()}.</li>
       {!escalated && <li>{told("PendingApproval")}</li>}
     </ul>
+    </>
   ), <><Button variant="primary" disabled={editing} onClick={() => c.sendForApproval(id)}>Send for approval</Button>{declineButton}</>);
 
-  if (stage === 3) return card("Approver", escalated ? "Decide this escalated claim" : "Approve this claim", (
+  if (stage === 3) return card(c.approverOf(id), escalated ? "Decide this escalated claim" : "Approve this claim", (
     <>
       <p className="m-0">{sheet.requiredReceived} of {sheet.requiredTotal} required documents received. {a ? `Assessed at ${c.money(a.gross)}.` : "No amount is stated."} The summary and evidence are on the tabs below.</p>
+      <div className="mt-2"><Checks id={id} /></div>
+      {s.sentByYou && <p className="m-0 mt-2">You prepared this claim, so someone else has to approve it. There is only you here, so the button stands in for the {c.approverOf(id).toLowerCase()}.</p>}
       {told("ReadyForExport")}
     </>
-  ), <><Button variant="primary" disabled={editing} onClick={() => c.approve(id)}>Approve</Button><Button variant="secondary" onClick={() => c.sendBack(id)}>Send back</Button>{declineButton}</>);
+  ), <><Button variant="primary" disabled={editing} onClick={() => c.approve(id)}>{s.sentByYou ? `Approve as ${c.approverOf(id).toLowerCase()}` : "Approve"}</Button><Button variant="secondary" onClick={() => c.sendBack(id)}>Send back</Button>{declineButton}</>);
 
   if (stage === 4) {
     if (s.offerSentAt && !s.disputedAt) return card("Customer", `Waiting for ${claim.customerName} to accept ${c.money(s.amount!)}`, (
@@ -117,7 +147,7 @@ function NextStep({ id }: { id: string }) {
         <label className="block">Amount offered (UGX)
           <input className="mt-1 block w-48 rounded-dls-control border border-dls-border-input bg-dls-surface px-3 py-2 text-[13px]" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Enter the amount" />
         </label>
-        <p className="m-0 mt-1 text-[12px] text-dls-text-muted">{a ? `Worked out as ${c.money(a.gross)} on ${a.from}${c.excessOf(a.gross, claim.productLine) ? `, less the sample excess of ${c.money(c.excessOf(a.gross, claim.productLine))}` : ""}.` : "No document states an amount, so it is yours to enter."} The discharge voucher goes with it.</p>
+        <p className="m-0 mt-1 text-[12px] text-dls-text-muted">{a ? `Worked out as ${c.money(a.gross)} on ${a.from}${c.excessOf(a.gross, id) ? `, less the excess of ${c.money(c.excessOf(a.gross, id))}` : ""}.` : "No document states an amount, so it is yours to enter."} The discharge voucher goes with it. Send it by {c.offerDue(id)}.</p>
         {value > 0 && <Message id={c.offerKey(id, value)} text={c.offerText(id, value)} onEditing={setEditing} />}
         {value > 0 && !wording(c.offerKey(id, value), c.offerText(id, value)).includes(value.toLocaleString("en-US")) && <p role="status" className="m-0 mt-1 text-[12px] text-dls-warning-text">Your wording no longer states {c.money(value)}, the amount that will be recorded.</p>}
       </>
@@ -126,7 +156,7 @@ function NextStep({ id }: { id: string }) {
 
   if (stage === 5) return card("Finance", `Pay ${c.money(s.amount ?? 0)}`, (
     <>
-      <p className="m-0">The customer accepted {when(s.acceptedAt!)}. In the product, finance pays in its own system and the reference comes back here. This test makes one up.</p>
+      <p className="m-0">The customer accepted {when(s.acceptedAt!)}. Pay by {c.payDue(id)}. In the product, finance pays in its own system and the reference comes back here. This test makes one up.</p>
       <Message id={c.paidKey(id, s.amount ?? 0)} text={c.paidText(id, s.amount ?? 0)} hint="{reference} is filled in when the payment is confirmed." onEditing={setEditing} />
     </>
   ), <Button variant="primary" disabled={editing} onClick={() => c.pay(id)}>Confirm payment made</Button>);

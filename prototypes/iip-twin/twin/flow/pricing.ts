@@ -3,6 +3,7 @@
 import * as d from "../domain";
 import { extra, note, now, save } from "../store";
 import { money, settlement } from "./claim";
+import { withCharges } from "./rules";
 
 export const LINES = ["Motor", "Medical", "Agriculture", "Life", "General"] as const;
 const START: Record<string, number> = { Motor: 4.0, Medical: 6.0, Agriculture: 5.5, Life: 1.2, General: 0.8 };
@@ -10,7 +11,8 @@ const SAMPLE: Record<string, [number, number]> = { Motor: [612_000_000, 448_000_
 export const TARGET = 0.6;
 
 export const rateOf = (line: string): number => (extra.rates as Record<string, number> | undefined)?.[line] ?? START[line] ?? 3;
-export const premiumFor = (line: string, value: number) => Math.round((value * rateOf(line)) / 100 / 1000) * 1000;
+/** A year's premium, with the levies and stamp duty the insurer has approved (none until they are set). */
+export const premiumFor = (line: string, value: number) => withCharges(Math.round((value * rateOf(line)) / 100 / 1000) * 1000);
 
 export function experience(line: string) {
   const [premium, claims] = SAMPLE[line];

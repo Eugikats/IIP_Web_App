@@ -1,11 +1,12 @@
 # IIP digital twin
 
 A working copy of the portal that runs entirely in the browser, for trying out journeys and deciding how the
-product should behave before changing it. Published privately at
+product should behave before changing it. Published at
 <https://claude.ai/artifact/PN2ySQ3GnjnoSSASFE7QtT>.
 
 It is a design tool, not part of the product. Nothing here is deployed, and `web/portal` is never modified by it.
-`RESEARCH.md` records how other platforms make this kind of work proactive and what the twin took from them.
+`WORKFLOWS.md` lists what to change so the workflows match how insurers in Uganda, the region and the world work, with
+sources. `RESEARCH.md` records how other platforms make this kind of work proactive and what the twin took from them.
 
 ## What is real and what is simulated
 
@@ -18,6 +19,8 @@ It is a design tool, not part of the product. Nothing here is deployed, and `web
 | Documents | Generated specimens, marked as such (`twin/specimens.ts`). |
 | Assistant | Claude, through the artifact's `sample` capability. A local copy has no assistant. |
 | Prepared work | Worked out from the records by `twin/flow/assistant.ts`. It runs while the page is open. |
+| Set-up | A conversation that reads real PDF, Word and text files in the browser (`twin/flow/setup.ts`, `extract.ts`). Claude reads them on claude.ai; otherwise a simpler reader. Drive, SharePoint and the Meta window are practice screens. |
+| Voice | Claude's voice and dictation on claude.ai (`tts`, `dictation`), else the browser's own. |
 | Pricing figures | Sample experience (`twin/flow/pricing.ts`); the product holds no premium or payment data. |
 | Officers | Two made-up people (`twin/flow/officer.ts`). Answer as them in the WhatsApp simulator. |
 | Secure claim link | A made-up address. The form opens inside the simulator (`twin/flow/SecureForm.tsx`). |
@@ -33,6 +36,8 @@ node prototypes/iip-twin/build.mjs
 node prototypes/iip-twin/tools/flows.mjs <screenshot folder>      # claim and policy to the end, approvals, every screen
 node prototypes/iip-twin/tools/messages.mjs <screenshot folder>   # edit, save and send every drafted message
 node prototypes/iip-twin/tools/sandbox.mjs <screenshot folder>    # inside a locked-down frame
+node prototypes/iip-twin/tools/setup.mjs <screenshot folder>      # set up an insurer, upload files, then a claim under its rules
+node prototypes/iip-twin/tools/voice.mjs <screenshot folder>      # set-up by voice, with stand-ins for claude.ai
 node prototypes/iip-twin/tools/mobile.mjs <screenshot folder> 390 # every screen as a phone: fit and tap targets
 node prototypes/iip-twin/tools/assistant.mjs <screenshot folder>  # assistant calls, with a stand-in for Claude
 ```
@@ -92,6 +97,18 @@ node prototypes/iip-twin/tools/assistant.mjs <screenshot folder>  # assistant ca
   putting them into the portal's table and control components. Real handsets have not been tried.
 - **Download claim pack** sits on the claim's next step. The product offers the pack on its current claim page
   (`ClaimsPackDownload`).
+
+2026-12-15 (reasons and sources in `WORKFLOWS.md`):
+
+- **Set-up at `/app/setup`.** Questions, documents, a preview to edit and approve with the source of every value,
+  WhatsApp, go live. Approved rules (`twin/flow/rules.ts`) apply to claims reported after going live.
+- **Cover is checked at claim time**: policy found, in force on the day, not claimed twice. Two demo claims are left
+  with expired cover so there is something to catch; the other demo policies are shown as renewed.
+- **Assessor step** when no amount is stated or it is above the threshold.
+- **Approval by amount, by someone other than the person who prepared the claim.** One person tests every role here,
+  so a button stands in for the approver.
+- **Due dates** for offer and payment from the regulator's guideline, or the insurer's own times.
+- **Underwriting checks are real**: documents in, authority limit, earlier declined cover, earlier claims.
 
 What the product would need behind these, none of which exists today: stored settlement and application records
 with their own states, a scheduled job that prepares work, a payment provider or finance connection, premium data

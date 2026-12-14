@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { navigate } from "../../shims/router";
 import { useActivity } from "../store";
 import * as assistant from "./assistant";
+import { ask, setup, STAGES, stageOf, unfinished } from "./setup";
 import { Message, when } from "./ui";
 
 function Prepared({ item, lead }: { item: assistant.Item; lead: boolean }) {
@@ -41,7 +42,7 @@ export default function TodayPage() {
   useActivity();
   const [all, setAll] = useState(false);
   const items = assistant.items();
-  const order = ["Claim payment", "Offer", "Claim approval", "Ready for review", "Underwriting", "Policy issue", "Late claims", "Missing documents", "Renewals", "Quote", "Pricing", "Outside event"];
+  const order = ["Claim payment", "Offer", "Claim approval", "Assessor", "Ready for review", "Underwriting", "Policy issue", "Late claims", "Missing documents", "Renewals", "Quote", "Pricing", "Outside event"];
   const approve = items.filter((i) => i.group === "approve").sort((a, b) => Number(!a.primary) - Number(!b.primary) || order.indexOf(a.kind) - order.indexOf(b.kind));
   // One card of each kind first, so a long run of one kind does not bury the rest.
   const firsts = approve.filter((item, i) => approve.findIndex((x) => x.kind === item.kind) === i);
@@ -51,6 +52,14 @@ export default function TodayPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <SectionHeader eyebrow="Today" title={approve.length ? `${approve.length} things are ready for you` : "Nothing is waiting for you"} sub="The assistant prepared these in the background. Nothing goes out until you approve it." />
+      {unfinished() && (
+        <GlassCard className="mb-3 !p-4" data-testid="setup-card">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><div className="text-[15px] font-bold text-dls-text-primary">{setup().name ? `Finish setting up ${setup().name}` : "Set up your own company"}</div><p className="m-0 text-[13px] text-dls-text-secondary">{setup().name ? `Next: ${STAGES[stageOf(ask())].toLowerCase()}.` : "Give Kato your documents and it prepares your products, rules and claim steps for you to approve."}</p></div>
+            <Button variant="secondary" onClick={() => navigate("/app/setup")}>{setup().name ? "Continue" : "Start"}</Button>
+          </div>
+        </GlassCard>
+      )}
       <div className="space-y-3">
         {shown.map((item, i) => <Prepared key={item.id} item={item} lead={i === 0} />)}
       </div>

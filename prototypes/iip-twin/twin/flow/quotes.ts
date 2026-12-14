@@ -5,10 +5,11 @@ import * as d from "../domain";
 import { db, extra, note, now, patch, put, save, uid } from "../store";
 import { money } from "./claim";
 import { premiumFor, rateOf } from "./pricing";
+import { rule } from "./rules";
 
 export const POLICY_STAGES = ["Enquiry", "Quote", "Documents", "Underwriting", "Payment", "Policy issued"] as const;
 export type AppStage = "quote" | "documents" | "underwriting" | "payment" | "issue" | "issued" | "declined";
-export type Application = { id: string; name: string; phone: string; line: string; what: string; value: number; premium: number; stage: AppStage; quoteSent?: boolean; policyNumber?: string; paidRef?: string; sample?: boolean; history: { at: string; text: string }[] };
+export type Application = { id: string; name: string; phone: string; line: string; what: string; value: number; premium: number; stage: AppStage; quoteSent?: boolean; policyNumber?: string; paidRef?: string; docsIn?: boolean; sample?: boolean; history: { at: string; text: string }[] };
 
 const at = (stage: AppStage) => ({ quote: 1, documents: 2, underwriting: 3, payment: 4, issue: 5, issued: 5, declined: 3 })[stage];
 export const stageIndex = at;
@@ -16,7 +17,7 @@ export const stageIndex = at;
 export function applications(): Application[] {
   if (!extra.applications) {
     const sample = (name: string, phone: string, line: string, what: string, value: number, stage: AppStage, quoteSent = true): Application =>
-      ({ id: uid(), name, phone, line, what, value, premium: premiumFor(line, value), stage, quoteSent, sample: true, history: [{ at: now(), text: "Sample application for testing." }] });
+      ({ id: uid(), name, phone, line, what, value, premium: premiumFor(line, value), stage, quoteSent, sample: true, docsIn: ["underwriting", "payment", "issue"].includes(stage), history: [{ at: now(), text: "Sample application for testing." }] });
     extra.applications = [
       sample("Ronald Ssemwanga", "+256770100201", "Motor", "Toyota Harrier 2016", 62_000_000, "underwriting"),
       sample("Sarah Namatovu", "+256770100202", "Motor", "Subaru Forester 2015", 48_000_000, "payment"),
@@ -53,14 +54,20 @@ export function sendQuote(a: Application) {
 
 export function move(a: Application, stage: AppStage, text: string) {
   a.stage = stage;
+  if (stage === "underwriting") a.docsIn = true;
   log(a, text);
 }
 
 export function checks(a: Application) {
+  const limit = rule("underwriterLimit");
+  const refused = applications().filter((x) => x.id !== a.id && x.phone === a.phone && x.stage === "declined");
+  const claims = d.claimsList().filter((c) => d.claim(c.claimId)?.customerPhone?.replace(/\s/g, "") === a.phone);
+  const open = claims.filter((c) => !["Settled", "Closed"].includes(c.status)).length;
   return [
-    { label: "Identity and ownership documents received", ok: true },
-    { label: `Sum insured ${money(a.value)} is within the officer limit of ${money(100_000_000)}`, ok: a.value <= 100_000_000 },
-    { label: "No earlier declined or lapsed cover found on this number", ok: true },
+    { label: a.docsIn ? "Identity and ownership documents received" : "Identity and ownership documents are not in yet", ok: !!a.docsIn },
+    { label: `Sum insured ${money(a.value)} is ${a.value <= limit ? "within" : "above"} the underwriter's limit of ${money(limit)}`, ok: a.value <= limit },
+    { label: refused.length ? `Cover was declined before on this number (${refused.length})` : "No earlier declined cover on this number", ok: !refused.length },
+    { label: claims.length ? `${claims.length} earlier claim${claims.length === 1 ? "" : "s"} on this number, ${open} still open` : "No claims on this number", ok: claims.length < 3 },
   ];
 }
 export const recommendation = (a: Application) => (checks(a).every((c) => c.ok) ? "Accept at the standard rate" : "Refer to a senior underwriter");

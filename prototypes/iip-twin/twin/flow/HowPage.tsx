@@ -10,7 +10,7 @@ export default function HowPage() {
   const journey = journeys.find((j) => j.key === key)!;
   return (
     <div className="mx-auto max-w-4xl">
-      <SectionHeader eyebrow="Guide" title="How it works" sub="Five workflows that feed each other: pricing, sale, renewal, claim, and back to pricing." />
+      <SectionHeader eyebrow="Guide" title="How it works" sub="How an insurer is set up, then the workflows that feed each other: pricing, sale, renewal, claim, and back to pricing." />
       <div className="mb-4 flex flex-wrap gap-1 border-b border-dls-border-subtle" role="tablist">
         {journeys.map((j) => <button key={j.key} type="button" role="tab" aria-selected={j.key === key} className="tw-tab" onClick={() => setKey(j.key)}>{j.title}</button>)}
       </div>

@@ -1,0 +1,124 @@
+
+/* Set-up: the guide on the left, what it is working on at the right. Full screen, so nothing competes with it. */
+.tw-setup { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / 380px minmax(0, 1fr); background: #f5f7fa; color: #374151; font-size: 13.5px; }
+.tw-setup-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 24px; padding: 10px 20px; background: #fff; border-bottom: 1px solid #e5e7eb; }
+.tw-setup-top > strong { color: #0b1640; font-size: 15px; white-space: nowrap; }
+.tw-setup-top > div { flex: 1; max-width: 760px; margin: 0 auto; min-width: 0; }
+.tw-guide { display: flex; flex-direction: column; min-height: 0; background: #fff; border-right: 1px solid #e5e7eb; padding: 12px 16px 16px; gap: 10px; }
+.tw-guide-head { display: flex; justify-content: space-between; align-items: center; color: #6b7280; font-size: 12.5px; }
+.tw-guide-head b { color: #0b1640; font-size: 14px; margin-right: 6px; }
+.tw-talk { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.tw-talk p { margin: 0; max-width: 92%; padding: 9px 12px; border-radius: 12px; background: #f3f4f6; color: #111827; line-height: 1.5; overflow-wrap: anywhere; }
+.tw-talk p[data-from="you"] { align-self: flex-end; background: #e8f0ff; }
+.tw-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.tw-quick > button:not([class]) { border: 1px solid #d1d5db; border-radius: 10px; background: #fff; padding: 9px 12px; text-align: left; font-size: 13px; font-weight: 600; color: #0b1640; cursor: pointer; }
+.tw-quick > button:not([class]):hover, .tw-quick > button[aria-pressed="true"] { border-color: #1769ff; }
+.tw-quick > button[aria-pressed="true"] { background: #e8f0ff; }
+.tw-quick small { display: block; font-weight: 400; color: #6b7280; }
+.tw-say { display: flex; gap: 8px; }
+.tw-say input { flex: 1; min-width: 0; border: 1px solid #d1d5db; border-radius: 8px; padding: 8px 10px; font-size: 13.5px; background: #fff; color: #111827; }
+.tw-canvas { min-height: 0; overflow-y: auto; }
+.tw-setup-tabs { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 0 24px; background: #f5f7fa; border-bottom: 1px solid #e5e7eb; }
+.tw-setup-tabs > button:last-child:not([role]) { margin-left: auto; }
+.tw-done { color: #15803d; font-weight: 400; }
+.tw-canvas-body { max-width: 860px; margin: 0 auto; padding: 24px 24px 110px; }
+.tw-setup h2 { margin: 0; font-size: 21px; font-weight: 700; color: #0b1640; }
+.tw-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.tw-head p, .tw-foot p { margin: 4px 0 0; color: #4b5563; }
+.tw-part { margin-bottom: 14px; padding: 16px; border: 1px solid #e5e7eb; border-radius: 14px; background: #fff; }
+.tw-part > header { display: flex; justify-content: space-between; align-items: center; }
+.tw-part h3 { margin: 0; font-size: 14.5px; font-weight: 700; color: #0b1640; }
+.tw-part-hint { margin: 2px 0 8px; color: #6b7280; font-size: 12.5px; }
+.tw-end { margin-top: 32px; }
+.tw-cell { width: 100%; border: 1px solid transparent; border-radius: 6px; padding: 5px 7px; margin-left: -7px; background: transparent; color: #111827; font: inherit; resize: vertical; }
+.tw-cell:hover { border-color: #d1d5db; }
+.tw-cell:focus { border-color: #1769ff; outline: none; background: #fff; }
+.tw-cell[data-number="true"] { width: 108px; margin: 0; border-color: #e5e7eb; text-align: right; }
+.tw-cell[data-box="true"], .tw-more { margin: 4px 0 0; border-color: #d1d5db; padding: 9px 10px; }
+.tw-more { width: auto; max-width: 100%; margin-top: 8px; }
+.tw-claim-steps, .tw-rows { list-style: none; margin: 0; padding: 0; }
+.tw-claim-steps { counter-reset: claim; }
+.tw-claim-steps li { counter-increment: claim; position: relative; padding: 8px 0 8px 34px; border-top: 1px solid #eef0f3; }
+.tw-claim-steps li::before { content: counter(claim); position: absolute; left: 0; top: 11px; width: 22px; height: 22px; border: 1px solid #cbd5e1; border-radius: 999px; display: grid; place-items: center; font-size: 11.5px; color: #4b5563; }
+.tw-step-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 96px 58px; gap: 10px; align-items: center; }
+.tw-days { white-space: nowrap; color: #6b7280; }
+.tw-days .tw-cell[data-number="true"] { width: 46px; }
+.tw-rows li { position: relative; padding: 8px 66px 8px 0; border-top: 1px solid #eef0f3; }
+.tw-rows li > .tw-remove { position: absolute; right: 0; top: 12px; }
+.tw-remove { border: 0; background: transparent; color: #6b7280; font-size: 12px; cursor: pointer; padding: 2px 4px; }
+.tw-remove:hover { text-decoration: underline; color: #111827; }
+.tw-from { display: block; font-size: 12px; color: #6b7280; }
+.tw-from button { border: 0; background: transparent; padding: 0; color: #4b5563; text-decoration: underline; text-decoration-color: #cbd5e1; font: inherit; cursor: pointer; text-align: left; }
+.tw-from q { display: block; margin: 4px 0; padding: 6px 10px; border-left: 2px solid #1769ff; background: #f5f8ff; color: #111827; }
+.tw-from[data-suggested="true"] { color: #92400e; }
+.tw-tick { display: inline-flex; align-items: center; gap: 8px; color: #111827; }
+.tw-rule { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; color: #111827; }
+.tw-rule small { display: block; color: #6b7280; }
+.tw-rows:has(.tw-rule) li { padding-right: 0; }
+.tw-rows li[data-state] { padding-right: 66px; }
+.tw-money > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 0; border-top: 1px solid #eef0f3; }
+.tw-money > div > span:first-child { width: 110px; font-weight: 600; color: #111827; }
+.tw-money .tw-from { flex-basis: 100%; }
+.tw-money [aria-label="Excess percent"], .tw-money [aria-label="Premium rate"] { width: 56px !important; }
+.tw-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.tw-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+.tw-foot p { margin: 0; }
+.tw-form-preview { max-width: 320px; margin-top: 12px; padding: 16px; border: 1px solid #cbd5e1; border-radius: 18px; background: #fff; color: #111827; }
+.tw-form-preview > span, .tw-form-preview p { color: #6b7280; display: block; font-size: 12.5px; margin: 2px 0 10px; }
+.tw-form-preview label { display: block; font-weight: 600; font-size: 12.5px; }
+.tw-form-preview i { display: block; height: 32px; margin: 4px 0 10px; padding: 6px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-style: normal; font-size: 12px; color: #9ca3af; }
+.tw-summary { margin: 0; border: 1px solid #e5e7eb; border-radius: 14px; background: #fff; }
+.tw-summary > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; padding: 12px 16px; border-top: 1px solid #eef0f3; }
+.tw-summary > div:first-child { border-top: 0; }
+.tw-summary dt { color: #6b7280; }
+.tw-summary dd { margin: 0; color: #111827; font-weight: 600; }
+.tw-summary [data-empty="true"] dd { color: #9ca3af; font-weight: 400; }
+.tw-drop { width: 100%; display: grid; justify-items: center; gap: 4px; padding: 34px 16px; border: 1.5px dashed #94a3b8; border-radius: 14px; background: #fff; color: #4b5563; cursor: pointer; font: inherit; }
+.tw-drop:hover, .tw-drop[data-over="true"] { border-color: #1769ff; background: #f5f8ff; }
+.tw-drop strong { color: #0b1640; font-size: 15px; }
+.tw-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.tw-bar { display: block; height: 2px; margin-top: 6px; overflow: hidden; background: #e5e7eb; }
+.tw-bar::after { content: ""; display: block; width: 35%; height: 100%; background: #1769ff; animation: tw-slide 1.1s linear infinite; }
+@keyframes tw-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) { .tw-bar::after { animation: none; width: 100%; } }
+.tw-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.tw-ways button { display: grid; gap: 6px; justify-items: start; align-content: start; padding: 18px; border: 1px solid #d1d5db; border-radius: 14px; background: #fff; color: #4b5563; text-align: left; font: inherit; cursor: pointer; }
+.tw-ways button:hover { border-color: #1769ff; }
+.tw-ways strong { color: #0b1640; font-size: 15px; }
+.tw-connect { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 24px; align-items: start; }
+.tw-connect label { display: block; margin-bottom: 12px; font-weight: 600; color: #111827; }
+.tw-meta { margin-top: 12px; padding: 18px; border: 1px solid #cbd5e1; border-radius: 14px; background: #fff; display: grid; gap: 8px; justify-items: start; }
+.tw-meta strong { color: #0b1640; }
+.tw-meta span { color: #92400e; font-size: 12.5px; }
+.tw-meta ul, .tw-do { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.tw-meta ul { list-style: disc; } .tw-do { list-style: decimal; gap: 10px; }
+.tw-seen { padding: 14px; border-radius: 18px; border: 1px solid #cbd5e1; background: #efeae2; }
+.tw-seen span { display: block; font-size: 12px; color: #6b7280; margin-bottom: 6px; }
+.tw-seen strong { color: #0b1640; }
+.tw-seen p { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: #fff; color: #111827; }
+.tw-with-phone #portal:has(.tw-setup) .tw-setup { grid-template-columns: 300px minmax(0, 1fr); }
+
+@media (max-width: 899px) {
+  .tw-setup { display: block; height: auto; min-height: 100dvh; }
+  .tw-setup-top { gap: 12px; padding: 8px 14px; }
+  .tw-setup-top > strong { display: none; }
+  .tw-guide { border-right: 0; border-bottom: 1px solid #e5e7eb; padding: 10px 14px 14px; }
+  /* On a phone the guide shows only what it is saying now, so the work below stays in reach. */
+  .tw-talk { overflow: visible; }
+  .tw-talk p:not([data-last="true"]) { display: none; }
+  .tw-canvas { overflow: visible; }
+  .tw-setup-tabs { flex-wrap: nowrap; overflow-x: auto; padding: 0 14px; }
+  .tw-setup-tabs > button { flex: none; }
+  .tw-canvas-body { padding: 18px 14px 150px; }
+  .tw-two, .tw-ways, .tw-connect { grid-template-columns: minmax(0, 1fr); }
+  .tw-setup .tw-remove, .tw-setup .tw-from button { min-height: 32px; }
+  .tw-setup .tw-cell, .tw-setup .tw-say input { font-size: 16px; }
+  .tw-setup input[type="checkbox"] { width: 20px; height: 20px; }
+}
+@media (max-width: 599px) {
+  .tw-step-row { grid-template-columns: minmax(0, 1fr) 96px; }
+  .tw-step-row > :first-child { grid-column: 1 / -1; }
+  .tw-step-row > .tw-remove { justify-self: start; }
+  .tw-summary > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .tw-head { flex-wrap: wrap; }
+}

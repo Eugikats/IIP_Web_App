@@ -14,6 +14,7 @@ import ClaimPage from "./flow/ClaimPage";
 import HowPage from "./flow/HowPage";
 import PricingPage from "./flow/PricingPage";
 import QuotesPage from "./flow/QuotesPage";
+import SetupPage from "./flow/SetupPage";
 import TodayPage from "./flow/TodayPage";
 
 // The screens the twin adds, and the claim page it replaces.
@@ -33,6 +34,8 @@ function match(segments: string[], parts: string[]) {
 
 function resolve(pathname: string, search = ""): { route: { page: ComponentType<any>; layouts: ComponentType<any>[] }; params: Record<string, string | string[]> } | null {
   const Own = NEW[pathname] ?? (/^\/app\/claims\/[0-9a-f-]{36}$/.test(pathname) && !search.includes("old=1") ? ClaimPage : null);
+  // Set-up has the whole screen to itself.
+  if (pathname === "/app/setup") return { route: { page: SetupPage, layouts: [] }, params: {} };
   // New screens sit inside the same shell as the portal's own.
   if (Own) return { route: { page: Own as ComponentType<any>, layouts: resolve("/app/claims")!.route.layouts }, params: {} };
   const parts = pathname.split("/").filter(Boolean);
