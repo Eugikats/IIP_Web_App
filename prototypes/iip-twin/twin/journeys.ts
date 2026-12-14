@@ -13,6 +13,7 @@ export const journeys: Journey[] = [
     { title: "Check and approve", who: "You", system: "Shows products, claim steps, documents, claim form, excess, limits and messages, each with the sentence it came from.", then: "Change anything, then approve each product.", path: "/app/setup", product: "partly" },
     { title: "Choose what to look out for", who: "You", system: "Picks fraud checks from the policy wording and the playbook. Each can stop a claim, tell the officer, or be off.", then: "Change any, then approve.", path: "/app/setup", product: "partly" },
     { title: "Connect WhatsApp", who: "You", system: "Keeps the number you use now, or adds a new one, through Meta's own window.", then: "Confirm on the phone.", path: "/app/setup", product: "partly" },
+    { title: "Invite the team", who: "You", system: "Suggests a role from each job title, shows what nobody covers yet, and sends each person their own link.", then: "Check the roles, then send.", path: "/app/setup", product: "partly" },
     { title: "Go live", who: "You", system: "Uses the approved rules for new claims and quotes. Open claims keep their old rules.", then: "Make the first claim yourself.", path: "/app/setup", product: "no" },
   ] },
   { key: "pricing", title: "Pricing", starts: "A period of premiums and claims has passed.", ends: "New rates are used by every new quote.", steps: [

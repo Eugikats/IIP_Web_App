@@ -322,10 +322,23 @@ export const REGISTER: string[][] = [
     return [`ACI/${code}/${start.getUTCFullYear()}/${String(i + 1).padStart(5, "0")}`, name, `+256770200${String(201 + i)}`, `${name.toLowerCase().replace(" ", ".")}@mail.amanicrest.co.ug`, line === "Life" ? "Funeral" : line === "Agriculture" ? "Farm" : line === "General" ? "Property" : line, cover, String(sum), String(Math.round((sum * rate) / 100)), iso(start), iso(end)];
   }),
 ];
+/** Everyone who will use the system, as personnel would list them. */
+export const STAFF: string[][] = [
+  ["Name", "Job title", "Branch", "Phone", "Email"],
+  ["Sarah Nankya", "Head of Claims", "Kampala", "+256770200111", "sarah.nankya@amanicrest.co.ug"],
+  ["Peter Ssali", "Claims Manager", "Kampala", "+256770200112", "peter.ssali@amanicrest.co.ug"],
+  ["Ritah Namara", "Claims Officer", "Kampala", "+256770200113", "ritah.namara@amanicrest.co.ug"],
+  ["Daniel Okurut", "Claims Officer", "Mbale", "+256770200114", "daniel.okurut@amanicrest.co.ug"],
+  ["Justine Aber", "Finance Manager", "Kampala", "+256770200115", "justine.aber@amanicrest.co.ug"],
+  ["Collins Muhumuza", "Underwriting Manager", "Kampala", "+256770200116", "collins.muhumuza@amanicrest.co.ug"],
+  ["Brenda Kisakye", "Customer Service and Sales Officer", "Mbarara", "+256770200117", "brenda.kisakye@amanicrest.co.ug"],
+  ["Martin Ojok", "Risk and Compliance Officer", "Gulu", "+256770200118", "martin.ojok@amanicrest.co.ug"],
+];
 const rows = (sheet: string, table: string[][]) => `Sheet: ${sheet}\n${table.map((r) => r.join(" | ")).join("\n")}`;
 
 export const COMPANY_PAPERS: Paper[] = [
   ...PAPERS,
   { folder: "2 Products", name: "Premium Rate Guide 2026.xlsx", title: "Premium rates", text: rows("Premium rates", RATES) },
+  { folder: "1 Company", name: "Staff List.xlsx", title: "Staff", text: rows("Staff", STAFF) },
   { folder: "4 Customers", name: "Customer and Policy Register.xlsx", title: "Register", text: rows("Register", REGISTER) },
 ];

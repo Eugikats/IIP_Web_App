@@ -47,8 +47,8 @@ in [1]), third-party claims, and returns to the regulator.
 
 ## Set-up (onboarding)
 
-Five steps, one question at a time, by voice, typing or tapping: your business, your documents, check and approve,
-WhatsApp, go live. The guide moves the screen as it talks, and a person can ask it to open or change something.
+Seven steps, one question at a time, by voice, typing or tapping: your business, your documents, check and approve,
+fraud checks, WhatsApp, your team, go live. The guide moves the screen as it talks, and a person can ask it to open or change something.
 
 - It asks at most four questions, fewer when one sentence answers several, and recommends where to start.
 - Documents come from the computer, Google Drive or SharePoint. From them it prepares products, cover and exclusions,

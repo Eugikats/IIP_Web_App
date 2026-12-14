@@ -7,6 +7,7 @@ import { useActivity } from "../store";
 import { LINES } from "./pricing";
 import * as s from "./setup";
 import { Files, WhatsApp } from "./SetupConnect";
+import { TeamReview } from "./SetupTeam";
 import { FraudReview } from "./SetupFraud";
 import { ProductReview, RulesReview, Summary } from "./SetupReview";
 import { Steps } from "./ui";
@@ -77,10 +78,10 @@ export default function SetupPage() {
   }, [state.talk.length, aloud]);
 
   const products = state.products;
-  const reviewing = ["decide", "review", "fraud", "whatsapp", "live", "done"].includes(asked);
+  const reviewing = ["decide", "review", "fraud", "whatsapp", "team", "live", "done"].includes(asked);
   const next = products.find((p) => !p.approved);
   const deciding = state.decisions.find((x) => x.chosen === undefined)?.id;
-  const auto = asked === "decide" ? (deciding?.startsWith("excess:") ? deciding.slice(7) : "rules") : asked === "review" ? (next?.line ?? "rules") : asked === "fraud" ? "fraud" : asked === "whatsapp" ? "whatsapp" : "summary";
+  const auto = asked === "decide" ? (deciding?.startsWith("excess:") ? deciding.slice(7) : "rules") : asked === "review" ? (next?.line ?? "rules") : asked === "fraud" ? "fraud" : asked === "whatsapp" ? "whatsapp" : asked === "team" ? "team" : "summary";
   const view = reviewing ? state.view ?? auto : "";
   useEffect(() => { const strip = canvas.current?.querySelector<HTMLElement>(".tw-setup-tabs"); const tab = strip?.querySelector<HTMLElement>('[aria-selected="true"]'); if (strip && tab) strip.scrollLeft = tab.offsetLeft - 14; canvas.current?.scrollTo({ top: 0 }); if (window.innerWidth < 900) window.scrollTo(0, 0); }, [view, asked]);
 
@@ -110,7 +111,7 @@ export default function SetupPage() {
     voice.say(state.talk.filter((t) => t.from === "guide").at(-1)?.text ?? s.prompt());
   }
 
-  const tabs = [...products.map((p) => ({ key: p.line, label: LINE_NAMES[p.line], ok: !!p.approved })), { key: "rules", label: "Rules and messages", ok: !!state.rulesApproved }, ...(s.stageOf(asked) >= 3 ? [{ key: "fraud", label: "Fraud checks", ok: !!state.fraudApproved }] : []), ...(s.stageOf(asked) >= 4 ? [{ key: "whatsapp", label: "WhatsApp", ok: !!state.whatsapp.done }, { key: "summary", label: "Summary", ok: !!state.live }] : [])];
+  const tabs = [...products.map((p) => ({ key: p.line, label: LINE_NAMES[p.line], ok: !!p.approved })), { key: "rules", label: "Rules and messages", ok: !!state.rulesApproved }, ...(s.stageOf(asked) >= 3 ? [{ key: "fraud", label: "Fraud checks", ok: !!state.fraudApproved }] : []), ...(s.stageOf(asked) >= 4 ? [{ key: "whatsapp", label: "WhatsApp", ok: !!state.whatsapp.done }, ...(s.stageOf(asked) >= 5 ? [{ key: "team", label: "Your team", ok: !!state.teamDone }] : []), { key: "summary", label: "Summary", ok: !!state.live }] : [])];
   const product = products.find((p) => p.line === view);
 
   return (
@@ -153,6 +154,7 @@ export default function SetupPage() {
           {view === "rules" && <RulesReview />}
           {view === "fraud" && <FraudReview />}
           {view === "whatsapp" && <WhatsApp />}
+          {view === "team" && <TeamReview />}
           {view === "summary" && <Summary />}
           {reviewing && <p className="tw-part-hint tw-end">{state.by === "simple" ? "Read by the simple reader, because Claude is not available here. " : state.by === "claude" ? "Read by Claude. " : ""}<button type="button" className="tw-inline border-0 bg-transparent p-0 underline dls-focus-outline" onClick={() => s.startOver()}>Start the set-up again</button></p>}
         </div>

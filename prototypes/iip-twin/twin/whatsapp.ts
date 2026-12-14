@@ -22,7 +22,7 @@ export function contacts() {
   // Anyone who has been written to can be answered as.
   const written = Object.values(chats()).filter((c) => c.messages.length && !listed.some((l) => l.phone === c.phone)).reverse().slice(0, 15);
   const nameOf = (phone: string) => d.claimsList().find((c) => d.claim(c.claimId)?.customerPhone?.replace(/\s/g, "") === phone)?.customerName ?? known(phone)?.fullName ?? quotes.applications().find((a) => a.phone === phone)?.name ?? "";
-  listed.push(...officer.OFFICERS.map((o) => ({ phone: o.phone, name: `Officer ${o.name}` })));
+  listed.push(...officer.officers().map((o) => ({ phone: o.phone, name: `${o.name}, ${/claims$|^sales$/i.test(o.team) ? `${o.team.toLowerCase()} officer` : o.team.toLowerCase()}` })));
   return [...listed, ...written.map((c) => ({ phone: c.phone, name: c.name || nameOf(c.phone) }))];
 }
 

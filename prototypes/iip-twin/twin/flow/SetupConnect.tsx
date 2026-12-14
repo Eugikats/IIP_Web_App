@@ -83,14 +83,14 @@ export function Files() {
         <ul className="tw-rows">
           {state.files.map((f) => (
             <li key={f.name} data-state={f.state}>
-              <span className="tw-rule"><span><strong>{f.name}</strong><small>{f.from}</small></span><span>{f.state === "read" ? (f.people ? `${f.people} customers` : f.found ? `${f.found} facts` : "Kept for reference") : f.state === "reading" ? "Reading" : f.state === "failed" ? "Not read" : reading ? "Next" : "Ready"}</span></span>
+              <span className="tw-rule"><span><strong>{f.name}</strong><small>{f.from}</small></span><span>{f.state === "read" ? (f.people ? `${f.people} customers` : f.staff ? `${f.staff} colleagues` : f.found ? `${f.found} facts` : "Kept for reference") : f.state === "reading" ? "Reading" : f.state === "failed" ? "Not read" : reading ? "Next" : "Ready"}</span></span>
               {f.problem && <span className="tw-from" data-suggested="true">{f.problem}</span>}
               {!reading && f.state !== "read" && <button type="button" className="tw-remove tw-inline" aria-label={`Remove ${f.name}`} onClick={() => s.removeFile(f.name)}>Remove</button>}
             </li>
           ))}
         </ul>
       )}
-      <p className="tw-part-hint">Files are opened in this browser. Claude reads the wording and procedures under your own account. Your customer list is never sent to Claude.</p>
+      <p className="tw-part-hint">Files are opened in this browser. Claude reads the wording and procedures under your own account. Your customer and staff lists are never sent to Claude.</p>
       {drive && (
         <Window title={`Connect ${drive.name}`} owner={drive.owner} close={() => setDrive(null)}>
           {!allowed ? (

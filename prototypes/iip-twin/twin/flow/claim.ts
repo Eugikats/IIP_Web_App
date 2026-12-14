@@ -1,5 +1,6 @@
 // How a claim is completed: the steps after approval that the product does not have yet (offer, acceptance,
 // payment, closing) and the decline path, on top of the product's own claim statuses.
+import { askApprover, personFor, ROLES } from "./team";
 import { approver, dueBy, liveProduct, payDays, rule, stepDays } from "./rules";
 import * as d from "../domain";
 import { actions } from "../actions";
@@ -47,6 +48,8 @@ export function excessOf(gross: number, id: string) {
 }
 const payable = (id: string) => { const a = assessed(id); return a ? a.gross - excessOf(a.gross, id) : 0; };
 export const approverOf = (id: string) => approver(payable(id));
+/** The approver by name where the team has one. */
+export const approverName = (id: string) => { const m = personFor(approverOf(id)); return m ? `${m.name}, ${ROLES[m.role].label.toLowerCase()}` : approverOf(id).toLowerCase(); };
 
 /** What an officer checks before anything else: is there cover, and has this loss been claimed before? */
 export function coverChecks(id: string): { label: string; ok: boolean }[] {
@@ -95,6 +98,7 @@ const run = (path: string, params: string[], body: unknown = {}) => {
 
 export function sendForApproval(id: string) {
   settlement(id).sentByYou = true;
+  askApprover(id, approverOf(id), payable(id));
   d.requestApproval(id, `Claim summary, ${d.docsOf(id).length} documents and the checks prepared for the approver.`);
   if (d.claim(id).status === "Escalated") d.addEvent(id, "approval.created", "Sent to a supervisor.");
   save();
@@ -104,7 +108,7 @@ export function sendForApproval(id: string) {
 export function approve(id: string) {
   const s = settlement(id);
   // One person is testing every role here, so the record says which role approved.
-  s.approvedBy = s.sentByYou ? `the ${approverOf(id).toLowerCase()}` : `you, as ${approverOf(id).toLowerCase()}`;
+  s.approvedBy = s.sentByYou ? (personFor(approverOf(id)) ? approverName(id) : `the ${approverOf(id).toLowerCase()}`) : `you, as ${approverOf(id).toLowerCase()}`;
   const open = approvalsFor(id).find((a) => ["Pending", "Approved"].includes(a.status) && !a.executedAt);
   if (open) {
     if (open.status === "Pending") run(`/api/v1/approvals/${open.approvalId}/approve`, [open.approvalId, "approve"]);

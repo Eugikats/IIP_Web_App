@@ -3,12 +3,20 @@
 import * as d from "../domain";
 import { extra, note, now, save } from "../store";
 import { wording } from "./messages";
+import { join, memberOn, ROLES, team } from "./team";
 
 export const OFFICERS = [
   { name: "Brian Okello", team: "Sales", phone: "+256770000901" },
   { name: "Ruth Nambi", team: "Claims", phone: "+256770000902" },
 ];
-export const officerOn = (phone: string) => OFFICERS.find((o) => o.phone === phone);
+/** The insurer's own people once they have been invited; until then, the two made-up ones. */
+export function officers(): { name: string; team: string; phone: string }[] {
+  const own = team().filter((m) => m.invitedAt && m.phone).map((m) => ({ name: m.name, team: ROLES[m.role].label, phone: m.phone! }));
+  return own.length ? own : OFFICERS;
+}
+export const officerOn = (phone: string) => officers().find((o) => o.phone === phone);
+/** Who to ping first: claims people for an offer, sales people for declined cover. */
+export const firstFor = (kind: Kind) => officers().find((o) => (kind === "offer" ? /claims officer|^claims$/i : /sales/i).test(o.team)) ?? officers()[0];
 
 export type Kind = "declined" | "offer";
 export type CallBack = { id: string; kind: Kind; ref: string; customer: string; phone: string; officer: string; sentAt: string; takenAt?: string; doneAt?: string; text: string };
@@ -28,7 +36,7 @@ function record(c: CallBack, text: string) {
 }
 
 export function ping(input: { kind: Kind; ref: string; customer: string; phone: string; why: string; officer?: string }) {
-  const officer = OFFICERS.find((o) => o.name === input.officer) ?? OFFICERS[input.kind === "offer" ? 1 : 0];
+  const officer = officers().find((o) => o.name === input.officer) ?? firstFor(input.kind);
   const text = wording(pingKey(input.kind, input.ref), pingText(input.customer, input.phone, input.why));
   const task: CallBack = { id: `${input.ref}:${Date.now()}`, kind: input.kind, ref: input.ref, customer: input.customer, phone: input.phone, officer: officer.name, sentAt: now(), text };
   extra.callbacks = [task, ...callBacks().filter((c) => c.ref !== input.ref)];
@@ -44,12 +52,20 @@ export function called(task: CallBack) { task.takenAt ??= now(); task.doneAt = n
 const openFor = (phone: string) => callBacks().filter((c) => !c.doneAt && c.officer === officerOn(phone)?.name).reverse();
 
 export function replies(phone: string) {
+  const member = memberOn(phone);
+  if (member && !member.joinedAt) return ["JOIN"];
   const open = openFor(phone);
   return open.some((c) => c.takenAt) ? ["DONE"] : open.length ? ["TAKE"] : [];
 }
 
 /** What an officer's WhatsApp reply does. Returns the answer they get. */
 export function answer(phone: string, text: string): string {
+  const member = memberOn(phone);
+  if (member && !member.joinedAt) {
+    if (!/\b(join|yes|ok)\b/i.test(text)) return "Reply JOIN to accept your invitation.";
+    join(member);
+    return `Welcome, ${member.name.split(" ")[0]}. You are in as ${ROLES[member.role].label.toLowerCase()}. ${ROLES[member.role].can()}. I will write to you here when something needs you.`;
+  }
   const open = openFor(phone);
   if (/^take\b/i.test(text)) {
     const next = open.find((c) => !c.takenAt);

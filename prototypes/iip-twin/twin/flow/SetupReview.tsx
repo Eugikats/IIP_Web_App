@@ -217,6 +217,7 @@ export function Summary() {
     ["Cover starts", "When the premium is received"],
     ["Fraud checks", `${state.fraud.filter((f) => f.level === "stop").length} stop a claim until someone looks, ${state.fraud.filter((f) => f.level === "tell").length} tell the officer`],
     ["Customers", state.customers ? `${state.customers.length} policies from your register` : "None brought in"],
+    ["Team", state.team.length > 1 ? `${state.team.length - 1} people, ${state.team.filter((m) => m.invitedAt).length} invited` : "Only you for now"],
     ["WhatsApp", state.whatsapp.done ? `${state.whatsapp.number}` : "Not connected yet"],
   ];
   return (

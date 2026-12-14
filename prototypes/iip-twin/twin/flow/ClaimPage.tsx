@@ -135,7 +135,7 @@ function NextStep({ id }: { id: string }) {
     <ul className="m-0 list-none p-0">
       <li>{sheet.requiredReceived} of {sheet.requiredTotal} required documents received.</li>
       <li>Risk: {String(claim.riskLevel).toLowerCase()}. Service standard: {words(sla).toLowerCase()}.</li>
-      <li>{a ? `${c.money(a.gross)} on ${a.from}.` : "No document states an amount yet."} Approval goes to: {c.approverOf(id).toLowerCase()}.</li>
+      <li>{a ? `${c.money(a.gross)} on ${a.from}.` : "No document states an amount yet."} Approval goes to: {c.approverName(id)}.</li>
       {!escalated && <li>{told("PendingApproval")}</li>}
     </ul>
     </>
@@ -145,10 +145,10 @@ function NextStep({ id }: { id: string }) {
     <>
       <p className="m-0">{sheet.requiredReceived} of {sheet.requiredTotal} required documents received. {a ? `Assessed at ${c.money(a.gross)}.` : "No amount is stated."} The summary and evidence are on the tabs below.</p>
       <div className="mt-2"><Checks id={id} /></div>
-      {s.sentByYou && <p className="m-0 mt-2">You prepared this claim, so someone else has to approve it. The button below acts as the {c.approverOf(id).toLowerCase()}.</p>}
+      {s.sentByYou && <p className="m-0 mt-2">You prepared this claim, so someone else has to approve it. {c.approverName(id)}, has it now. The button below acts for them.</p>}
       {told("ReadyForExport")}
     </>
-  ), <><Button variant="primary" disabled={editing || held} onClick={() => c.approve(id)}>{s.sentByYou ? `Approve as ${c.approverOf(id).toLowerCase()}` : "Approve"}</Button><Button variant="secondary" onClick={() => c.sendBack(id)}>Send back</Button>{declineButton}</>);
+  ), <><Button variant="primary" disabled={editing || held} onClick={() => c.approve(id)}>{s.sentByYou ? `Approve as ${c.approverName(id)}` : "Approve"}</Button><Button variant="secondary" onClick={() => c.sendBack(id)}>Send back</Button>{declineButton}</>);
 
   if (stage === 4) {
     if (s.offerSentAt && !s.disputedAt) return card("Customer", `Waiting for ${claim.customerName} to accept ${c.money(s.amount!)}`, (

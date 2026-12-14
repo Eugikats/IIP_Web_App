@@ -10,6 +10,7 @@ import { CHECKS, proposeChecks, type Setting } from "./fraud";
 import { keep } from "./messages";
 import { LINES, rateOf } from "./pricing";
 import { RULES, type RuleKey } from "./rules";
+import { cleanPhone, invite, roleFor, ROLES, staffIn, waiting, type Member, type Role } from "./team";
 
 export type Entry<T = object> = T & { id: string; text: string; source?: Source; suggested?: string };
 export type Product = {
@@ -22,13 +23,13 @@ export type Decision = { id: string; text: string; options: { label: string; sou
 export type Connection = { way?: "app" | "new"; number?: string; name?: string; step: number; done?: string; skipped?: boolean };
 export type Setup = {
   started: string; name?: string; kind?: string; lines?: string[]; goal?: string;
-  files: { name: string; from: string; state: "waiting" | "reading" | "read" | "failed"; found?: number; people?: number; problem?: string }[];
-  papersFirst?: boolean; contact?: { whatsapp?: string; from?: string }; customers?: Holder[]; fraud: Setting[]; fraudApproved?: boolean;
+  files: { name: string; from: string; state: "waiting" | "reading" | "read" | "failed"; found?: number; people?: number; staff?: number; problem?: string }[];
+  papersFirst?: boolean; contact?: { whatsapp?: string; from?: string }; customers?: Holder[]; team: Member[]; staffFrom?: string; teamDone?: boolean; fraud: Setting[]; fraudApproved?: boolean;
   by?: "claude" | "simple"; products: Product[]; rules: Record<RuleKey, Entry<{ value: number }>> | null;
   messages: Entry<{ key: string; label: string }>[]; rulesApproved?: boolean; decisions: Decision[]; whatsapp: Connection; live?: string;
   talk: { from: "guide" | "you"; text: string }[]; view?: string;
 };
-export type Ask = "name" | "lines" | "kind" | "goal" | "files" | "reading" | "decide" | "review" | "fraud" | "whatsapp" | "live" | "done";
+export type Ask = "name" | "lines" | "kind" | "goal" | "files" | "reading" | "decide" | "review" | "fraud" | "whatsapp" | "team" | "live" | "done";
 
 export const KINDS = ["Insurance company", "Broker", "Agency", "Bank selling insurance"];
 export const GOALS: Record<string, string> = {
@@ -41,7 +42,7 @@ export const GOALS: Record<string, string> = {
 // The text of files read in this visit. It is not stored: only what was found in them is.
 const texts = new Map<string, string>();
 
-export const setup = (): Setup => (extra.setup ??= { started: now(), files: [], products: [], rules: null, messages: [], decisions: [], fraud: [], whatsapp: { step: 0 }, talk: [] });
+export const setup = (): Setup => (extra.setup ??= { started: now(), files: [], products: [], rules: null, messages: [], decisions: [], fraud: [], team: [{ id: "you", name: "You", role: "admin", you: true }], whatsapp: { step: 0 }, talk: [] });
 export const unfinished = () => !extra.setup?.live;
 
 export function ask(s = setup()): Ask {
@@ -56,10 +57,11 @@ export function ask(s = setup()): Ask {
   if (!s.rulesApproved || s.products.some((p) => !p.approved)) return "review";
   if (!s.fraudApproved) return "fraud";
   if (!s.whatsapp.done && !s.whatsapp.skipped) return "whatsapp";
+  if (!s.teamDone) return "team";
   return s.live ? "done" : "live";
 }
-export const STAGES = ["Your business", "Your documents", "Check and approve", "Fraud checks", "WhatsApp", "Go live"] as const;
-export const stageOf = (a: Ask) => ({ name: 0, lines: 0, kind: 0, goal: 0, files: 1, reading: 1, decide: 2, review: 2, fraud: 3, whatsapp: 4, live: 5, done: 5 })[a];
+export const STAGES = ["Your business", "Your documents", "Check and approve", "Fraud checks", "WhatsApp", "Your team", "Go live"] as const;
+export const stageOf = (a: Ask) => ({ name: 0, lines: 0, kind: 0, goal: 0, files: 1, reading: 1, decide: 2, review: 2, fraud: 3, whatsapp: 4, team: 5, live: 6, done: 6 })[a];
 
 const list = (items: string[]) => items.map((x) => x.toLowerCase()).join(", ").replace(/, ([^,]*)$/, " and $1");
 const shillings = (n: number) => `UGX ${n.toLocaleString("en-US")}`;
@@ -80,6 +82,7 @@ export function prompt(s = setup()): string {
     }
     case "fraud": return `Now what to look out for. I went through your wording and picked ${s.fraud.length} checks. For each one, choose: stop the claim, tell the officer, or off. You can also give me a document and see whether I notice that it was edited.`;
     case "whatsapp": return s.contact?.whatsapp ? `Now WhatsApp. I found ${s.contact.whatsapp} in your ${s.contact.from}. Press Connect and it is three taps.` : "Now WhatsApp, so customers can reach you. Press Connect and it is three taps.";
+    case "team": return s.staffFrom ? `Now your team. I found ${s.team.length - 1} people in your ${s.staffFrom} and suggested a role for each. Check them, then I send the invitations.` : "Now your team. Who else works on claims, cover and payments? Add them here, or tell me, for example: add Grace Auma as claims manager on 0772 000 111.";
     case "live": return `Everything is ready, ${s.name}. Look over the summary. Once you go live, new claims and quotes follow these rules${s.customers ? `, and your ${s.customers.length} customers are in` : ""}.`;
     default: return "You are live. Now be your own first customer: make a claim on WhatsApp and watch it arrive.";
   }
@@ -206,7 +209,12 @@ export async function readAll() {
     const people = registerIn(texts.get(f.name)!);
     if (people) { s.customers = people; Object.assign(f, { state: "read", people: people.length }); }
   }
-  const papers = queue.filter((f) => !f.people);
+  // The staff list likewise.
+  for (const f of queue.filter((x) => !x.people)) {
+    const staff = staffIn(texts.get(f.name)!);
+    if (staff) { s.team = [s.team[0], ...staff]; s.staffFrom = f.name.replace(/\.\w+$/, ""); Object.assign(f, { state: "read", staff: staff.length }); }
+  }
+  const papers = queue.filter((f) => !f.people && !f.staff);
   const reading = await read(papers.map((f) => ({ name: f.name, text: texts.get(f.name)! })), (name, found) => {
     Object.assign(papers.find((f) => f.name === name)!, { state: "read", found: found.length });
     recent = [...found.slice(0, 2).map((f) => f.label), ...recent].slice(0, 5);
@@ -332,6 +340,15 @@ export function connected() {
   note(`WhatsApp number ${w.number} connected.`);
   carryOn("WhatsApp is connected.");
 }
+export function inviteTeam() {
+  const some = waiting();
+  invite(some);
+  const first = !setup().teamDone;
+  setup().teamDone = true;
+  const said = `${some.length} invitation${some.length === 1 ? "" : "s"} sent. Each person sees only what their role allows.`;
+  if (first) carryOn(said); else tell(said);
+}
+export function skipTeam() { setup().teamDone = true; carryOn(setup().team.length > 1 ? "" : "No problem. Until you add people, everything comes to you."); }
 export function skipWhatsApp() { setup().whatsapp.skipped = true; carryOn("No problem, you can connect it later."); }
 
 export function goLive() {
@@ -356,7 +373,7 @@ export function goLive() {
 }
 export function startOver() { if (extra.book) { reset(); return; } delete extra.setup; delete extra.live; texts.clear(); save(); refreshScreens(); }
 
-const COMMANDS = "You can say: open motor, show the rules, set the motor excess to 15 percent, set the officer limit to 3 million, approve motor, show fraud checks, turn off the late check, approve everything, or go live.";
+const COMMANDS = "You can say: open motor, show the rules, set the motor excess to 15 percent, set the officer limit to 3 million, approve motor, show fraud checks, turn off the late check, approve everything, add Grace Auma as claims manager on 0772 000 111, or go live.";
 const amountIn = (text: string) => {
   const m = text.match(/(\d[\d,.]*)\s*(million|m\b|thousand|k\b)?/i);
   return m ? Number(m[1].replace(/,/g, "")) * (/^m/i.test(m[2] ?? "") ? 1e6 : /^(t|k)/i.test(m[2] ?? "") ? 1e3 : 1) : NaN;
@@ -401,6 +418,24 @@ export function command(text: string): string | null {
     if (n && check.number) f.value = Number(n);
     s.fraudApproved = false; s.live = undefined; s.view = "fraud"; save();
     return `${check.label}: ${f.level === "off" ? "off" : f.level === "stop" ? "stops the claim" : "tells the officer"}${check.number ? `, at ${f.value} ${check.number.unit}` : ""}.`;
+  }
+  // "Add Grace Auma as claims manager on 0772 000 111", "make Grace the head of claims", "send the invitations".
+  if (stageOf(ask(s)) >= 5) {
+    const add = text.match(/\b(?:add|invite)\s+([A-Za-z][\w' -]*?)\s+as\s+(?:an?\s+|the\s+)?([a-z ]+?)(?=\s*(?:,|on\b|at\b|\+?\d|\S+@|$))/i);
+    if (add) {
+      const email = text.match(/\S+@\S+\.\w+/)?.[0] ?? "", phone = cleanPhone(text.match(/\+?\d[\d ]{8,}/)?.[0]);
+      const role = roleFor(add[2]), name = add[1].trim().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+      if (phone && s.team.some((m) => m.phone === phone)) return "Somebody on the team already has that number.";
+      s.team.push({ id: uid().slice(0, 8), name, role, phone, email });
+      s.view = "team"; save();
+      return `${name} is added as ${ROLES[role].label.toLowerCase()}. ${phone || email ? "Press Send when you are ready to invite." : "What is their phone number or email? Remove and add them again with it."}`;
+    }
+    const who = s.team.find((m) => !m.you && new RegExp(`\\b${m.name.split(" ")[0]}\\b`, "i").test(text));
+    const role = who && (Object.keys(ROLES) as Role[]).find((r) => text.toLowerCase().includes(ROLES[r].label.toLowerCase()));
+    if (who && role) { who.role = role; s.view = "team"; save(); return `${who.name} is now ${ROLES[role].label.toLowerCase()}. ${ROLES[role].can()}.`; }
+    if (/\b(send|invite)\b/i.test(text) && waiting().length) { inviteTeam(); return ""; }
+    if (/\b(team|people|staff|colleagues?|invit)/i.test(text)) { s.view = "team"; save(); return "Here is your team."; }
+    if (ask(s) === "team" && /\b(later|skip|continue|next)\b/i.test(text)) { skipTeam(); return ""; }
   }
   const key: RuleKey | null = /underwriter/i.test(text) ? "underwriterLimit" : /assessor/i.test(text) ? "assessorAbove" : /manager/i.test(text) ? "managerLimit" : /officer/i.test(text) ? "officerLimit" : null;
   if (key && amountIn(text) >= 1000) {

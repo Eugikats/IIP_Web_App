@@ -12,7 +12,7 @@ const { zipSync, strToU8 } = require("fflate");
 const pnpm = path.join(portal, "node_modules/.pnpm");
 const esbuild = (await import(pathToFileURL(path.join(pnpm, fs.readdirSync(pnpm).find((d) => d.startsWith("esbuild@")), "node_modules/esbuild/lib/main.js")).href)).default;
 const code = esbuild.transformSync(fs.readFileSync(path.join(here, "twin/flow/company.ts"), "utf8"), { loader: "ts", format: "esm" }).code;
-const { COMPANY_PAPERS, RATES, REGISTER } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+const { COMPANY_PAPERS, RATES, REGISTER, STAFF } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
 
 const out = path.join(here, "company/Amani Crest Insurance");
 fs.rmSync(out, { recursive: true, force: true });
@@ -89,7 +89,7 @@ for (const paper of COMPANY_PAPERS) {
   const file = path.join(out, paper.folder, paper.name);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   if (paper.name.endsWith(".pdf")) await pdf(paper, file);
-  else fs.writeFileSync(file, paper.name.endsWith(".docx") ? docx(paper) : xlsx(paper.title, /Rate/.test(paper.name) ? RATES : REGISTER));
+  else fs.writeFileSync(file, paper.name.endsWith(".docx") ? docx(paper) : xlsx(paper.title, /Rate/.test(paper.name) ? RATES : /Staff/.test(paper.name) ? STAFF : REGISTER));
   files[`Amani Crest Insurance/${paper.folder}/${paper.name}`] = new Uint8Array(fs.readFileSync(file));
 }
 // Papers a customer might send with a first motor claim: a garage's estimate, and the same estimate after somebody has

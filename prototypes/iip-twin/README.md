@@ -101,8 +101,12 @@ node prototypes/iip-twin/tools/assistant.mjs <screenshot folder>  # assistant ca
 2026-12-15 (reasons and sources in `WORKFLOWS.md` and `RESEARCH.md`):
 
 - **A company folder to walk through with.** `company/` holds the papers of Amani Crest Insurance, an invented insurer:
-  17 files in PDF, Word and Excel, a zip of them, and two papers for a first claim, one of them altered.
+  18 files in PDF, Word and Excel, a zip of them, and two papers for a first claim, one of them altered.
   `company/Walkthrough.md` has the steps. `tools/company.mjs` writes the files from `twin/flow/company.ts`.
+- **Your team step.** A staff list becomes invitations, with a role suggested from each job title, what each role may
+  do, and what nobody covers yet (`twin/flow/team.ts`). People join by replying JOIN in the simulator. Claims then go
+  to a named approver, who is told on WhatsApp. The product has no Finance or Underwriter role, has one supervisor
+  role where an insurer has a manager and a head of claims, and leaves each role's `approvalLimit` empty.
 - **Fraud checks step.** Checks picked from the wording and the product's playbook, each set to stop, tell or off.
   They run on claims reported after going live, and a stopped claim waits for a person.
 - **A document check that reads the real file** (`twin/flow/forensics.ts`): editing programs, later changes, dates,

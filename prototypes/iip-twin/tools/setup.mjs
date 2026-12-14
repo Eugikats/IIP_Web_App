@@ -45,16 +45,16 @@ async function open(width, height, phone = false) {
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Choose a folder" }).click();
   await (await chooser).setFiles(path.join(company, "Amani Crest Insurance"));
-  await page.getByRole("button", { name: /Read these 17 documents/ }).waitFor({ timeout: 30000 });
-  check((await page.getByText("Not read").count()) === 0, "all 17 files in the folder opened");
+  await page.getByRole("button", { name: /Read these 18 documents/ }).waitFor({ timeout: 30000 });
+  check((await page.getByText("Not read").count()) === 0, "all 18 files in the folder opened");
   await shot("a2-files");
-  await tap(/Read these 17/);
+  await tap(/Read these 18/);
   await page.waitForTimeout(900);
   await shot("a3-reading");
   await page.getByTestId("product-review").waitFor({ timeout: 30000 });
   await page.waitForTimeout(500);
   let st = (await t.extra()).setup;
-  for (const f of st.files) console.log(`     ${f.name}: ${f.people ? `${f.people} customers` : f.found}`);
+  for (const f of st.files) console.log(`     ${f.name}: ${f.people ? `${f.people} customers` : f.staff ? `${f.staff} colleagues` : f.found}`);
   check(st.name === "Amani Crest Insurance", `it found the company's name by itself: ${st.name}`);
   check(st.products.length === 5 && st.products.every((p) => p.fromDocuments && p.covers.length >= 4 && p.exclusions.length >= 3 && p.rate.source), `five products: ${st.products.map((p) => `${p.line} ${p.covers.length}/${p.exclusions.length}/${p.documents.length}/${p.questions.length} ${p.rate.percent}%`).join(", ")}`);
   check(st.decisions.length === 1 && /motor excess/.test(st.decisions[0].text), `one question, about the one thing that disagrees: ${st.decisions.map((x) => x.text).join(" | ")}`);
@@ -106,11 +106,44 @@ async function open(width, height, phone = false) {
   await shot("b4-code");
   await tap("It matches", win);
   check(/WhatsApp is connected/.test(await last()), "connected in three taps");
-  await shot("b5-summary");
+  const team = page.getByTestId("team");
+  check(/8 people from your Staff List/.test(await team.innerText()), "it found the team in the staff list");
+  const given = await team.locator("select").evaluateAll((els) => els.map((e) => `${e.getAttribute("aria-label").slice(9)}: ${e.options[e.selectedIndex].text}`));
+  check(/Sarah Nankya: Head of claims/.test(given.join()) && /Justine Aber: Finance/.test(given.join()) && /Martin Ojok: Fraud/.test(given.join()), `roles suggested: ${given.join(", ")}`);
+  await shot("b5-team");
+  await say("add Grace Auma as claims manager on 0772 000 111");
+  check(/Grace Auma/.test(await team.innerText()), `added by asking: ${await last()}`);
+  await say("make Peter the head of claims");
+  check((await team.getByLabel("Role for Peter Ssali").inputValue()) === "head", `changed by asking: ${await last()}`);
+  await team.getByLabel("Role for Peter Ssali").selectOption("manager");
+  await team.getByLabel("Remove Grace Auma").click();
+  await team.getByLabel("Role for Sarah Nankya").selectOption("service");
+  check(/Nobody yet. These claims would wait/.test(await team.innerText()), "it says what nobody covers");
+  await team.getByLabel("Role for Sarah Nankya").selectOption("head");
+  await tap("Add someone", team);
+  await team.getByLabel("Name").fill("Copy Person");
+  await team.getByLabel("Phone or email").fill("0770 200 112");
+  check(await team.getByRole("button", { name: "Add to the team" }).isDisabled(), "the same phone cannot be added twice");
+  await tap("Cancel", team);
+  await team.locator(".tw-cover").scrollIntoViewIfNeeded();
+  await shot("b6-cover");
+  await tap(/Send 8 invitations/, team);
+  check(/8 invitations sent/.test(await last()), "invitations sent");
+  await shot("b7-summary");
   await tap("Go live", page.getByTestId("setup-summary"));
   check(/your own first customer/.test(await last()), "live");
   const records = await page.evaluate(async () => ({ people: await (await fetch("/api/v1/customers")).json(), claims: await (await fetch("/api/v1/claims")).json() }));
   check(records.people.length === 40 && records.claims.length === 0, `their own ${records.people.length} customers and no one else's claims`);
+
+  const guest = page.getByRole("complementary", { name: "WhatsApp simulator" });
+  await tap("Make the first claim on WhatsApp");
+  await guest.getByLabel("You are").selectOption("+256770200112");
+  check(/added you to IIP as claims manager/.test(await guest.locator(".tw-msg p").last().innerText()), `Peter got: ${await guest.locator(".tw-msg p").last().innerText()}`);
+  await guest.locator(".tw-chips").getByRole("button", { name: "JOIN" }).click();
+  await page.waitForTimeout(900);
+  check(/Welcome, Peter/.test(await guest.locator(".tw-msg p").last().innerText()), `he joined: ${await guest.locator(".tw-msg p").last().innerText()}`);
+  await shot("b8-joined");
+  await guest.getByRole("button", { name: "Close" }).click();
 
   // The first claim, with a genuine estimate and then a changed one.
   await tap("Make the first claim on WhatsApp");
@@ -161,6 +194,8 @@ async function open(width, height, phone = false) {
   while (await signals.getByRole("button", { name: /I have looked/ }).count()) await tap(/I have looked/, signals);
   await tap("Send for approval", card);
   check(/someone else has to approve it/.test(await card.innerText()), "cleared, then it moves on");
+  check(/Approve as Peter Ssali, claims manager/.test(await card.innerText()), "the approval goes to Peter by name");
+  await shot("c5-approver");
   await tap(/^Approve as/, card);
   console.log("     offer:", (await card.innerText()).match(/Worked out as[^.]*\./)?.[0]);
   await tap("Send offer on WhatsApp", card);
@@ -189,7 +224,7 @@ async function open(width, height, phone = false) {
   await tap("Insurance company", guide);
   await say("people forget to renew");
   await page.getByLabel("Choose documents").setInputFiles(path.join(company, "Amani Crest Insurance.zip"));
-  await page.getByRole("button", { name: /Read these 17 documents/ }).waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: /Read these 18 documents/ }).waitFor({ timeout: 30000 });
   check(true, "a zip of the folder opens too");
   check(await fits(), "files fit a phone");
   await page.evaluate(() => { const x = JSON.parse(localStorage.getItem("iip.twin.changes.v1")); x.extra.setup.files = []; localStorage.setItem("iip.twin.changes.v1", JSON.stringify(x)); });
@@ -218,9 +253,12 @@ async function open(width, height, phone = false) {
   await tap("Allow", page.getByRole("dialog", { name: "Connect WhatsApp" }));
   await tap("Continue");
   await tap("It matches");
+  check(await fits(), "team fits a phone");
+  await shot("p7-team");
+  await tap("Do this later");
   check(await page.getByRole("button", { name: "Go live" }).isVisible(), `ready on a phone: ${await last()}`);
   check(await fits(), "summary fits a phone");
-  await shot("p7-summary");
+  await shot("p8-summary");
 }
 console.log(problems.length ? `PROBLEMS:\n${[...new Set(problems)].join("\n")}` : "no problems");
 await browser.close();

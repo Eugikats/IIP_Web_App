@@ -7,7 +7,7 @@ import { when } from "./ui";
 
 export default function CallBack({ kind, id, customer, phone, why }: { kind: officer.Kind; id: string; customer: string; phone: string; why: string }) {
   const task = officer.callBackFor(id);
-  const [chosen, setChosen] = useState(task?.officer ?? officer.OFFICERS[kind === "offer" ? 1 : 0].name);
+  const [chosen, setChosen] = useState(task?.officer ?? officer.firstFor(kind).name);
   const send = () => officer.ping({ kind, ref: id, customer, phone, why, officer: chosen });
   return (
     <div className="tw-message" data-testid="call-back">
@@ -21,7 +21,7 @@ export default function CallBack({ kind, id, customer, phone, why }: { kind: off
       {!task?.doneAt && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <select aria-label="Officer to ping" className="rounded-dls-control border border-dls-border-input bg-dls-surface px-2 py-1.5 text-[13px]" value={chosen} onChange={(e) => setChosen(e.target.value)}>
-            {officer.OFFICERS.map((o) => <option key={o.name} value={o.name}>{o.name}, {o.team} (sample)</option>)}
+            {officer.officers().map((o) => <option key={o.name} value={o.name}>{o.name}, {o.team}</option>)}
           </select>
           <Button variant={task ? "secondary" : "primary"} onClick={send}>{task ? "Ping again" : "Ping on WhatsApp"}</Button>
           {task && <Button variant="ghost" onClick={() => officer.called(task)}>Mark as called</Button>}

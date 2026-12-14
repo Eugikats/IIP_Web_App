@@ -2,6 +2,7 @@
 // Claude. Going live replaces the demonstration customers and claims with these, so the insurer sees its own business.
 import { db, extra, note, put, refreshScreens, remove, uid } from "../store";
 import { classesIn } from "./extract";
+import { memberOn } from "./team";
 
 export type Holder = { policyNumber: string; name: string; phone: string; email: string; line: string; cover: string; sumInsured: number; premium: number; from: string; to: string };
 
@@ -58,7 +59,7 @@ export function bringIn(holders: Holder[]) {
     policiesAtRisk: soon.length, premiumAtRisk: soon.reduce((n, x) => n + x.h.premium, 0),
     items: soon.map(({ h, left }) => ({ policyId: idOf(h).policies.find((p: any) => p.policyNumber === h.policyNumber).policyId, policyNumber: h.policyNumber, productLine: h.line, customerId: idOf(h).customerId, customerName: h.name, expiryDate: h.to, daysToExpiry: left, expiryBucketDays: left <= 30 ? 30 : left <= 60 ? 60 : 90, claimCountLast12Months: 0, daysSinceLastContact: null, annualPremium: h.premium, premiumCurrency: "UGX", attentionScore: 10, latestReminderStatus: null, latestReminderId: null })),
   });
-  Object.assign(extra, { book: holders.length, applications: [], chats: {}, callbacks: [], done: [], dismissed: {}, reminded: {}, renewed: {}, seededDrafts: true, prefix: holders[0].policyNumber.split(/[/-]/)[0] });
+  Object.assign(extra, { book: holders.length, applications: [], chats: Object.fromEntries(Object.entries(extra.chats ?? {}).filter(([p]) => memberOn(p))), callbacks: [], done: [], dismissed: {}, reminded: {}, renewed: {}, seededDrafts: true, prefix: holders[0].policyNumber.split(/[/-]/)[0] });
   note(`${holders.length} policies brought in from the register.`);
   refreshScreens();
 }
