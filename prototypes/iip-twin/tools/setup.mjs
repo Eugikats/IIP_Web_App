@@ -82,7 +82,8 @@ async function open(width, height, phone = false) {
   st = (await t.extra()).setup;
   check(st.products.every((p) => p.approved), "each product approved by asking");
   await shot("a7-rules");
-  await say("approve the rules");
+  await page.getByRole("tab", { name: /^Rules and messages/ }).click();
+  await tap("Approve rules and messages", page.getByTestId("rules-review"));
   check(/what to look out for/i.test(await last()), "then the fraud checks");
   const fraud = page.getByTestId("fraud-review");
   await shot("a8-fraud");
