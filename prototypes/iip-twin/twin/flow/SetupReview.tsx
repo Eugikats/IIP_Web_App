@@ -39,6 +39,19 @@ function Section({ title, hint, children, add }: { title: string; hint?: string;
 }
 const fresh = () => Math.random().toString(36).slice(2, 10);
 
+/** An open question, answered where it is holding up an approval. */
+function Question({ d }: { d: s.Setup["decisions"][number] }) {
+  return (
+    <div className="tw-question" role="group" aria-label="One question before you approve">
+      <strong>One question before you approve</strong>
+      <p>{d.text}</p>
+      <div className="tw-quick">
+        {d.options.map((o, i) => <button key={o.label} type="button" onClick={() => s.decide(d.id, i)}>{o.label}{o.source && <small>{o.source.file}{o.source.page ? `, page ${o.source.page}` : ""}</small>}</button>)}
+      </div>
+    </div>
+  );
+}
+
 /** The claim form this product's customers would fill in, drawn from the questions as they stand. */
 function FormPreview({ p }: { p: s.Product }) {
   return (
@@ -77,7 +90,7 @@ export function ProductReview({ p }: { p: s.Product }) {
   const without = <K extends "covers" | "exclusions" | "documents" | "questions" | "steps">(key: K, id: string) => { (p as any)[key] = p[key].filter((x) => x.id !== id); touch(); };
   const remove = (key: "covers" | "exclusions" | "documents" | "questions" | "steps", x: { id: string; text: string }) => <button type="button" className="tw-remove tw-inline" aria-label={`Remove ${x.text || "this line"}`} onClick={() => without(key, x.id)}>Remove</button>;
   const unused = DOCUMENTS.filter(([key]) => !p.documents.some((x) => x.key === key));
-  const open = s.setup().decisions.some((x) => x.chosen === undefined);
+  const open = s.setup().decisions.find((x) => x.chosen === undefined && x.id === `excess:${p.line}`);
 
   return (
     <div data-testid="product-review">
@@ -88,11 +101,11 @@ export function ProductReview({ p }: { p: s.Product }) {
 
       <section className="tw-part">
         <Story p={p} />
+        {open && !p.approved && <Question d={open} />}
         {unsure.length > 0 && <><h3>Worth a look</h3><p className="tw-part-hint">Your papers do not say this, so I filled it in.</p><ul className="tw-rows">{unsure.slice(0, 6).map((x) => <li key={x.id}>{x.text}{"days" in x && x.days ? `, ${x.days} working days` : ""}<From entry={x} /></li>)}</ul>{unsure.length > 6 && <p className="tw-part-hint">And {unsure.length - 6} more.</p>}</>}
         <div className="tw-foot">
-          {!p.approved && <Button variant="primary" disabled={open} onClick={() => s.approveProduct(p.line)}>Approve {p.name.toLowerCase()}</Button>}
+          {!p.approved && !open && <Button variant="primary" onClick={() => s.approveProduct(p.line)}>Approve {p.name.toLowerCase()}</Button>}
           <Button variant="secondary" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Hide the details" : "See and change the details"}</Button>
-          {open && !p.approved && <p>Answer my question first.</p>}
         </div>
       </section>
       {all && <>
@@ -173,6 +186,7 @@ export function RulesReview() {
   const rules = state.rules!;
   const groups = ["Who decides", "How fast", "Premium"] as const;
   const waiting = state.products.filter((p) => !p.approved);
+  const open = state.decisions.find((x) => x.chosen === undefined && !x.id.startsWith("excess:"));
   return (
     <div data-testid="rules-review">
       <div className="tw-head">
@@ -196,8 +210,9 @@ export function RulesReview() {
           {state.messages.map((m) => <li key={m.id}><strong>{m.label}</strong><Cell wide label={m.label} value={m.text} onChange={(v) => { m.text = v; s.changed(); }} /><From entry={m} /></li>)}
         </ul>
       </Section>
+      {open && !state.rulesApproved && <Question d={open} />}
       <div className="tw-foot">
-        {state.rulesApproved ? <p>Approved. Changing anything asks you to approve it again.</p> : <Button variant="primary" disabled={state.decisions.some((x) => x.chosen === undefined)} onClick={() => s.approveRules()}>Approve rules and messages</Button>}
+        {state.rulesApproved ? <p>Approved. Changing anything asks you to approve it again.</p> : !open && <Button variant="primary" onClick={() => s.approveRules()}>Approve rules and messages</Button>}
         {!state.rulesApproved && waiting.length > 0 && <p>Still to approve after this: {waiting.map((p) => p.name.toLowerCase()).join(", ")}.</p>}
       </div>
     </div>

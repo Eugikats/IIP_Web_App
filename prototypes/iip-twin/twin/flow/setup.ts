@@ -386,7 +386,11 @@ export function command(text: string): string | null {
   if (!s.products.length) return null;
   const product = s.products.find((p) => new RegExp(`\\b(${p.line}|${p.name.split(" ")[0]})`, "i").test(text));
   if (/\b(approve|looks good)\b/i.test(text) && !/\d/.test(text)) {
-    if (s.decisions.some((x) => x.chosen === undefined)) return `First I need an answer. ${prompt(s)}`;
+    // An open question holds up only what it is about.
+    const all = /every|\ball\b/i.test(text);
+    const about = all ? undefined : product ? `excess:${product.line}` : /rule|message/i.test(text) ? "officerLimit" : undefined;
+    const held = s.decisions.find((x) => x.chosen === undefined && (!about || x.id === about));
+    if (held) return `First I need an answer. ${held.text}`;
     if (/don'?t|not\b/i.test(text)) return "Understood, nothing is approved. Tell me what to change.";
     if (/every|\ball\b/i.test(text)) approveAll();
     else {

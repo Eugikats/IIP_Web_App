@@ -54,7 +54,7 @@ fraud checks, WhatsApp, your team, go live. The guide moves the screen as it tal
 - Documents come from the computer, Google Drive or SharePoint. From them it prepares products, cover and exclusions,
   claim steps with who and how long, documents asked for, the claim form, excess, rate, approval limits and messages.
 - Each value shows the sentence it came from. A value with no source is marked as a suggestion, with the reason.
-- If two documents disagree it asks which is right. It does not choose.
+- If two documents disagree it asks which is right. It does not choose. The question is shown next to the Approve button it holds up, and it holds up only that product or those rules.
 - Everything can be typed over. Each product, and the rules and messages, need a person's approval. A later change needs approval again.
 - Going live applies to claims reported from then on. Open claims keep the rules they started with.
 

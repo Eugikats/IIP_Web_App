@@ -62,7 +62,15 @@ async function open(width, height, phone = false) {
   check(st.customers.length === 40, `${st.customers.length} customers in the register`);
   console.log("     said:", await last());
   await shot("a4-question");
-  await tap(/UGX 300,000/, guide);
+  // With a question still open, a person must be able to answer it where Approve is, and approve everything it does not touch.
+  const review = page.getByTestId("product-review");
+  await page.getByRole("tab", { name: /^Medical/ }).click();
+  check(await review.getByRole("button", { name: /^Approve/ }).isEnabled(), "a product with no open question can be approved");
+  await page.getByRole("tab", { name: /^Motor/ }).click();
+  check(/disagree about the motor excess/.test(await review.innerText()), "the open question is shown where Approve will be");
+  const answer = review.getByRole("button", { name: /UGX 300,000/ });
+  if (await answer.count()) await answer.click(); else await tap(/UGX 300,000/, guide);
+  check(await review.getByRole("button", { name: /^Approve motor/ }).isEnabled(), "answered there, motor can be approved");
   await shot("a5-motor");
   console.log("     story:", await page.locator(".tw-story").innerText());
   await tap("See and change the details");
