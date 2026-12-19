@@ -7,6 +7,10 @@ product should behave before changing it. Published at
 It is a design tool, not part of the product. Nothing here is deployed, and `web/portal` is never modified by it.
 `WORKFLOWS.md` lists what to change so the workflows match how insurers in Uganda, the region and the world work, with
 sources. `RESEARCH.md` records how other platforms make this kind of work proactive and what the twin took from them.
+`workflow-map.html` is a standalone page (open it in any browser) that draws all 18 workflows by who does each step,
+plays them, marks where an insurer or customer could fall off, and carries 80 suggested fixes, each tagged with the
+laws of UX it serves, to approve, reject or comment on. Edits and answers stay in the browser until saved as a file.
+`AGENTIC_SDLC.md` names the seven lifecycle steps the map is organised around.
 
 ## What is real and what is simulated
 

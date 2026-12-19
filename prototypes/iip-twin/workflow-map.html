@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IIP workflow map</title>
+<style>
+  :root { --ink: #0b1640; --text: #1f2937; --muted: #6b7280; --line: #e5e7eb; --soft: #f7f8fa; --blue: #1769ff; --blue-soft: #eef4ff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; color: var(--text); font: 14px/1.45 Inter, "Segoe UI", system-ui, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  header.top { border-bottom: 1px solid var(--line); padding: 14px 20px 12px; }
+  header.top h1 { margin: 0; font-size: 17px; color: var(--ink); }
+  header.top p { margin: 2px 0 0; color: var(--muted); }
+  .sdlc { display: flex; gap: 6px; margin-top: 12px; overflow-x: auto; padding-bottom: 2px; }
+  .sdlc button { flex: 0 0 auto; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; min-height: 34px; color: var(--muted); white-space: nowrap; }
+  .sdlc button[aria-pressed="true"] { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); font-weight: 600; }
+  .sdlc-note { margin: 8px 0 0; color: var(--text); max-width: 900px; }
+  .app { display: grid; grid-template-columns: 220px minmax(0, 1fr) 340px; min-height: calc(100vh - 118px); }
+  nav.flows { border-right: 1px solid var(--line); padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; }
+  nav.flows h2, .panel h2 { margin: 0 4px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+  nav.flows button.flow { text-align: left; border: 1px solid transparent; background: none; border-radius: 10px; padding: 9px 10px; min-height: 44px; }
+  nav.flows button.flow small { display: block; color: var(--muted); }
+  nav.flows button.flow[aria-current="true"] { border-color: var(--line); background: var(--soft); color: var(--ink); font-weight: 600; }
+  nav.flows button.flow:hover { background: var(--soft); }
+  .tools { margin-top: auto; display: grid; gap: 6px; padding-top: 14px; }
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 12px; min-height: 40px; font-weight: 600; }
+  .btn:hover { background: var(--soft); }
+  .btn.danger { color: #b42318; }
+  main { min-width: 0; padding: 16px 20px 28px; }
+  .head { display: grid; gap: 6px; margin-bottom: 12px; }
+  .head input { border: 1px solid transparent; border-radius: 8px; padding: 4px 8px; margin-left: -8px; width: 100%; background: none; }
+  .head input:hover, .head input:focus { border-color: var(--line); background: #fff; }
+  .head .title { font-size: 20px; font-weight: 700; color: var(--ink); }
+  .head label { display: flex; gap: 8px; align-items: baseline; color: var(--muted); }
+  .head label span { flex: 0 0 52px; }
+  .summary { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 4px 0 12px; }
+  .summary .count { display: inline-flex; gap: 6px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+  .summary label { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; min-height: 32px; }
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  .board { position: relative; }
+  .lane { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+  .lane:first-child { border-top: 0; }
+  .lane b { position: sticky; left: 0; display: inline-flex; gap: 6px; align-items: center; margin: 8px 0 0 10px; background: rgba(255,255,255,.92); padding: 2px 8px 2px 0; font-size: 12px; color: var(--muted); font-weight: 600; z-index: 3; }
+  svg.arrows { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .card { position: absolute; width: 168px; height: 92px; text-align: left; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; z-index: 2; }
+  .card:hover { background: var(--soft); }
+  .card[aria-pressed="true"] { border: 2px solid var(--blue); padding: 7px 9px; background: #fff; }
+  .card strong { font-size: 13px; color: var(--ink); line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .card small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .meta { margin-top: auto; display: flex; gap: 8px; align-items: center; font-size: 11.5px; color: var(--muted); }
+  .card.dim { opacity: .3; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; font-size: 11px; color: var(--text); background: var(--soft); white-space: nowrap; }
+  .player { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
+  .player .btn { min-width: 84px; }
+  .player select { border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 40px; background: #fff; }
+  .caption { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); min-height: 64px; }
+  .caption b { color: var(--ink); }
+  .card.ahead { opacity: .28; }
+  .was { display: block; color: #1769ff; font-size: 12px; min-height: 0; overflow-wrap: anywhere; }
+  .was:empty { display: none; }
+  .editcount { margin: 0 4px 6px; color: var(--muted); font-size: 12.5px; }
+  .card.suggested { border: 1.5px dashed var(--blue); background: #f6f9ff; }
+  .card .meta { flex-wrap: wrap; row-gap: 2px; }
+  .sug { border: 1px solid #c9dcff; background: var(--blue-soft); border-radius: 10px; padding: 10px 12px; margin: 0 0 14px; }
+  .sug h2 { margin: 0 0 6px; }
+  .sug p { margin: 0 0 6px; }
+  .sug .change { font-size: 12.5px; color: var(--text); margin: 0 0 6px; overflow-wrap: anywhere; }
+  .sug textarea { width: 100%; border: 1px solid #c9dcff; border-radius: 8px; padding: 8px 10px; min-height: 56px; background: #fff; margin-top: 6px; }
+  .sug .row { margin-top: 6px; }
+  .sug.done { background: var(--soft); border-color: var(--line); }
+  .pill.law { background: #fff; border-color: #c9dcff; color: #0b1640; }
+  .laws { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
+  .lawlist { margin: 0 0 12px; padding-left: 0; list-style: none; }
+  .lawlist > li { margin: 0 0 8px; }
+  .lawlist ul { margin: 2px 0 0; padding-left: 16px; }
+  .linkish { border: 0; background: none; padding: 3px 0; min-height: 30px; text-align: left; color: var(--text); text-decoration: underline; text-decoration-color: #c9d1dc; text-underline-offset: 3px; }
+  .linkish:hover { color: var(--blue); }
+  .seg2 { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg2 button { border: 0; background: #fff; padding: 8px 12px; min-height: 40px; color: var(--muted); }
+  .seg2 button + button { border-left: 1px solid var(--line); }
+  .seg2 button[aria-pressed="true"] { background: var(--blue-soft); color: var(--blue); font-weight: 600; }
+  .legend { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 12.5px; }
+  .legend span { display: inline-flex; gap: 6px; align-items: center; }
+  .panel { border-left: 1px solid var(--line); padding: 14px 16px 28px; }
+  .panel .field { display: grid; gap: 4px; margin: 0 0 12px; }
+  .panel label.l, .panel legend { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .panel input[type="text"], .panel textarea, .panel select { width: 100%; border: 1px solid #d1d5db; border-radius: 8px; padding: 8px 10px; background: #fff; min-height: 40px; }
+  .panel textarea { resize: vertical; min-height: 72px; }
+  .panel fieldset { border: 0; padding: 0; margin: 0 0 12px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
+  .seg button { border: 1px solid #d1d5db; background: #fff; border-radius: 8px; padding: 8px; min-height: 40px; display: flex; gap: 8px; align-items: center; justify-content: center; }
+  .seg button[aria-checked="true"] { border-color: var(--blue); background: var(--blue-soft); color: var(--blue); font-weight: 600; }
+  .check { display: flex; gap: 8px; align-items: center; min-height: 32px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .primary:hover { background: #0f55d6; }
+  .risk textarea { border-color: #f0c36d; background: #fffaf0; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
+  .proposed { color: #92400e; }
+  .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 8px; z-index: 10; }
+  @media (max-width: 1100px) { .app { grid-template-columns: 190px minmax(0, 1fr); } .panel { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); } }
+  @media (max-width: 700px) {
+    .app { grid-template-columns: minmax(0, 1fr); }
+    nav.flows { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px; }
+    nav.flows h2 { display: none; }
+    nav.flows button.flow { flex: 0 0 auto; white-space: nowrap; }
+    .tools { margin-top: 0; display: flex; padding-top: 0; }
+    .tools .btn { white-space: nowrap; }
+    main { padding: 12px; }
+    .summary label { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>IIP workflow map</h1>
+  <p>Every workflow in the system, step by step: who does each step, what is built, and where an insurer could fall off.</p>
+  <div class="sdlc" role="group" aria-label="Lifecycle steps" id="sdlc"></div>
+  <p class="sdlc-note" id="sdlcNote"></p>
+</header>
+<div class="app">
+  <nav class="flows" aria-label="Workflows">
+    <h2>Workflows</h2>
+    <div id="flowList" style="display: contents"></div>
+    <div class="tools">
+      <p class="editcount" id="edits" aria-live="polite"></p>
+      <button class="btn" id="lawsBtn" type="button">Laws of UX</button>
+      <button class="btn" id="newFlow" type="button">New workflow</button>
+      <button class="btn primary" id="exportJson" type="button">Save as file</button>
+      <button class="btn" id="copyText" type="button">Copy as text</button>
+      <button class="btn danger" id="reset" type="button">Start again</button>
+    </div>
+  </nav>
+  <main>
+    <div class="head">
+      <input class="title" id="flowTitle" aria-label="Workflow name">
+      <label><span>Starts</span><input id="flowStarts" aria-label="What starts this workflow"></label>
+      <label><span>Ends</span><input id="flowEnds" aria-label="How this workflow ends"></label>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div class="player">
+      <button class="btn" type="button" id="play">Play</button>
+      <button class="btn" type="button" id="restart">Start over</button>
+      <span class="seg2" role="group" aria-label="Show the workflow"><button type="button" id="mToday" aria-pressed="false">As it is today</button><button type="button" id="mFixed" aria-pressed="true">With the fixes</button></span>
+      <label>Speed <select id="speed" aria-label="Playback speed"><option value="0.6">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option></select></label>
+    </div>
+    <p class="caption" id="caption" aria-live="polite">Press Play to watch this workflow run, one step at a time. Each step lights up as it happens and says who does it.</p>
+    <div class="scroll" id="scroll"><div class="board" id="board"></div></div>
+    <div class="legend" id="legend"></div>
+  </main>
+  <aside class="panel" id="panel" aria-label="Step details"></aside>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+"use strict";
+const OWNERS = {
+  customer: { label: "Customer", dot: "#8a94a6" },
+  agent: { label: "Agent", dot: "#1769ff" },
+  human: { label: "Person", dot: "#0b1640" },
+  system: { label: "Automatic", dot: "#0f9d7a" },
+};
+const LANES = ["customer", "agent", "human", "system"];
+const PRODUCT = {
+  yes: { label: "In the product today", dot: "#0f9d7a" },
+  partly: { label: "Partly in the product", dot: "#d99a00" },
+  no: { label: "Not in the product yet", dot: "#c2410c" },
+  unknown: { label: "Not checked against the product yet", dot: "#9aa3b2" },
+};
+const SDLC = [
+  ["Discovery and intent", "Capture the business goal, the policies and the claims rules. The goal here: more people in Uganda insured (about 0.87% today, by your figure), because claims are hard, insurance is hard to understand, and products are not designed for the customer. Each workflow below should serve that."],
+  ["Workflow and agent design", "You are here. Map each process and decide who owns each step: the customer, an agent, a person, or plain automation. Click a step to change its owner."],
+  ["Build and integrate", "Steps marked partly or not in the product are the build list. Sort by what insurers need first."],
+  ["Guardrails and permissions", "Every step handled by an agent should say what a person must still decide. Steps owned by a person with the agent preparing are the approval gates."],
+  ["Evaluation and testing", "Take one real case through each workflow and mark where it stalled. The drop-off notes are the first guesses to test."],
+  ["Controlled deployment", "Go live in stages: agent prepares and person decides first, agent acts alone only where the cost of a mistake is small."],
+  ["Monitoring and improvement", "Count where real customers and staff stop in each workflow, and change the map to match."],
+];
+
+// owner: customer | agent | human | system. prep: an agent prepares and a person decides. p: product status. g: where an insurer could fall off.
+// The drop-off notes are my own reading of the workflows, not measured. Edit them.
+const DEFAULT = [
+  { title: "Signing in", starts: "Someone at the insurer is invited to IIP.", ends: "They are on Today and see only what their role allows.", steps: [
+    { t: "Receive the invitation", o: "system", who: "IIP, by email or WhatsApp", d: "An administrator invites them with a role. They get a link that works once and expires in 7 days.", a: "Open the link.", p: "partly", g: "The invitation lands in spam, or the link expires unnoticed after 7 days and nobody resends it." },
+    { t: "Accept and set a password", o: "human", who: "The new person", d: "Shows the insurer's name and the role being given, and asks for a name and a password.", a: "Choose a password.", p: "yes", g: "A forgotten password with no obvious way back. Nothing checks that the person opening the link is the person invited." },
+    { t: "Sign in", o: "system", who: "IIP", d: "Checks the password and starts a session.", a: "Nothing.", p: "yes", g: "Single sign-on and a second check are not decided. Larger insurers will ask for both." },
+    { t: "Show only what the role allows", o: "system", who: "IIP", d: "Menu and buttons follow the role. An officer cannot approve a claim they prepared.", a: "Nothing.", p: "partly", big: true, g: "The product has no Finance or Underwriter role, and one supervisor role where an insurer has a manager and a head of claims, so some people get too much or too little." },
+    { t: "Land on Today", o: "agent", who: "The assistant", d: "Shows what has been prepared and what needs a decision, for this role only.", a: "Open the first item.", p: "no", g: "A new person meets an empty page and does not know what to do first." },
+    { t: "First-time guide", o: "agent", who: "Kato", d: "Offers a short tour tied to the person's job.", a: "Take the tour or skip it.", p: "no", proposed: true, g: "Without it, new staff ask the administrator where their own work is." },
+  ] },
+  { title: "Setting up the insurer", starts: "An insurer signs up.", ends: "Its own products, rules, claim steps and messages are approved and live.", steps: [
+    { t: "Talk about the business", o: "agent", who: "Kato asks, the owner answers", d: "Asks one question at a time, by voice or text, and recommends where to start.", a: "Answer in a sentence.", p: "no", g: "Voice does not work in a noisy office or on a weak connection, and there must be a typed way through." },
+    { t: "Give the documents", o: "human", who: "The owner", d: "Takes files from the computer, Google Drive or SharePoint.", a: "Choose the folder or drop the files.", p: "partly", g: "Documents are scattered or out of date, so the owner stops to look for them. Drive and SharePoint need platform setup." },
+    { t: "Read the documents", o: "agent", who: "Kato", d: "Reads wordings, rate sheets, claim manuals and customer lists, and prepares products, rules and messages with the sentence each came from.", a: "Nothing.", p: "partly", g: "Scanned or badly laid out documents read wrongly. A wrong reading is only caught if the owner reads the source sentences." },
+    { t: "Settle what is unclear", o: "human", prep: true, who: "The owner", d: "Asks when two documents disagree or a limit is missing. It never picks for the owner.", a: "Choose one.", p: "no", g: "The owner does not know which document is right and gives up." },
+    { t: "Check and approve", o: "human", prep: true, who: "The owner", d: "Shows products, claim steps, documents, claim form, excess, limits and messages.", a: "Change anything, then approve each product.", p: "partly", big: true, g: "Too much to read in one sitting. People approve without reading, which is the worst result." },
+    { t: "Choose fraud checks", o: "human", prep: true, who: "The owner or head of claims", d: "Picks checks from the wording. Each can stop a claim, tell the officer, or be off.", a: "Change any, then approve.", p: "partly", g: "Stopping too many honest claims, or switching checks off to avoid trouble." },
+    { t: "Connect WhatsApp", o: "human", who: "The owner", d: "Keeps the number in use now, or adds a new one, through Meta's own window.", a: "Confirm on the phone.", p: "partly", big: true, g: "Meta approval and a business verification the owner does not have to hand. This is the step most likely to stall." },
+    { t: "Invite the team", o: "human", prep: true, who: "The owner", d: "Suggests a role from each job title, shows what nobody covers, and sends each person a link.", a: "Check the roles, then send.", p: "partly", big: true, g: "Nobody is named for a role, so claims over a limit wait with no one able to approve them." },
+    { t: "Go live", o: "human", who: "The owner", d: "Decides when new claims and quotes follow the approved rules.", a: "Press Go live, then make the first claim.", p: "no", g: "The owner never tests before customers arrive." },
+    { t: "Rules apply to new claims", o: "system", who: "IIP", d: "Open claims keep the rules they started with. New claims and quotes use the approved ones.", a: "Nothing.", p: "no", g: "" },
+  ] },
+  { title: "Customer acquisition", starts: "Someone asks about cover.", ends: "A policy is issued and the customer knows how to claim.", steps: [
+    { t: "First contact", o: "customer", who: "The prospect", d: "Finds the insurer through a broker, an agent, a link or word of mouth, and sends a WhatsApp message.", a: "Say what they want.", p: "partly", proposed: true, big: true, g: "Nothing records where they came from, so the insurer cannot tell which source works or pay an agent commission." },
+    { t: "Greeting, consent and need", o: "agent", who: "Kato", d: "Takes consent to keep their details and asks what cover they need.", a: "Answer.", p: "yes", g: "People who ignore the consent question stop here. The wording has not been reviewed by a lawyer." },
+    { t: "Quote", o: "system", who: "IIP", d: "Works out the premium from the current rate.", a: "Customer replies yes or no.", p: "partly", g: "One rate per class. Real quotes depend on age, use and claims history, so the price can look wrong." },
+    { t: "Send the documents", o: "customer", who: "The customer", d: "Sends national ID and logbook on WhatsApp.", a: "Photograph and send.", p: "partly", g: "Blurry photos or the wrong page, with no clear prompt to send again." },
+    { t: "Underwriting decision", o: "human", prep: true, who: "Underwriter", d: "The agent runs the checks and recommends accept or refer. A decline pings an officer on WhatsApp to call.", a: "Accept or decline. The customer is told.", p: "partly", big: true, g: "A decline is a dead end. There is no way to offer different cover, and the Underwriter role does not exist yet." },
+    { t: "Pay the premium", o: "customer", who: "The customer", d: "Asks for payment and records the reference.", a: "Pay by mobile money or bank.", p: "no", big: true, g: "The likeliest place to lose a sale. No payment provider is connected, so someone chases it by hand, and in Uganda cover cannot start before the premium." },
+    { t: "Issue the policy", o: "human", prep: true, who: "Claims or sales officer", d: "Prepares the schedule and adds the policy to the customer.", a: "Issue and send.", p: "no", g: "The customer waits with no date promised." },
+    { t: "Welcome and how to claim", o: "agent", who: "Kato", d: "Sends the schedule and explains in two lines how to report a claim.", a: "Nothing.", p: "no", proposed: true, g: "A customer who does not know how to claim calls the office, or does not renew." },
+  ] },
+  { title: "Claim to completion", starts: "A customer says something happened.", ends: "Paid or declined, the customer told, and the figures passed to pricing.", steps: [
+    { t: "Reported", o: "agent", who: "Kato", d: "Takes consent and the story on WhatsApp and creates the claim.", a: "Nothing.", p: "yes", g: "A customer in distress writes a long messy account. A wrong claim type sends it down the wrong list of documents." },
+    { t: "Documents", o: "customer", who: "The customer", d: "Gets the claim form as a secure link with known details filled in, and sends the other documents.", a: "Fill in the form and send the papers.", p: "yes", big: true, g: "Papers are hard to get: the police report, repair quotes, a logbook held by a bank." },
+    { t: "Cover and fraud checks", o: "agent", who: "Kato", d: "Checks the policy was in force on the day, the loss was not claimed twice, and the approved fraud checks. A stopped claim waits until a person has looked.", a: "Nothing.", p: "partly", g: "Honest claims stopped for the wrong reason, with no way for the customer to find out why." },
+    { t: "Review", o: "human", prep: true, who: "Claims officer", d: "Reads the documents and the agent's summary, and decides whether to appoint an assessor.", a: "Send for approval, or appoint an assessor.", p: "partly", g: "The officer trusts the summary and does not open the papers." },
+    { t: "Assessor", o: "human", who: "Assessor", d: "Asked for when no amount is stated or it is above the insurer's threshold. The assessed figure replaces the estimate.", a: "Visit, then send the report.", p: "no", g: "The assessor takes too long and the customer hears nothing." },
+    { t: "Approval", o: "human", prep: true, who: "Officer, manager or head of claims, by amount", d: "Never the person who prepared it. Shows the evidence and the assessed amount, with the claim pack to download.", a: "Approve, send back, or decline with a letter.", p: "partly", big: true, g: "The one approver is away and claims wait. The product has no manager or head of claims role." },
+    { t: "Offer", o: "human", prep: true, who: "Claims officer", d: "Works out the assessed amount less the excess and shows the date it is due.", a: "Send the offer.", p: "no", g: "Customers dispute the excess because nobody explained it." },
+    { t: "Customer accepts", o: "customer", who: "The customer", d: "Accepts, or an officer is pinged on WhatsApp to call.", a: "Reply yes, or talk to the officer.", p: "partly", g: "Silence. The customer neither accepts nor refuses and nothing follows up." },
+    { t: "If the customer disputes", o: "human", who: "Claims manager", d: "A formal internal appeal with its own clock, before the regulator's complaints bureau.", a: "Hear the appeal and decide.", p: "no", proposed: true, g: "Disputes become complaints to the regulator because there is no internal route." },
+    { t: "Payment", o: "human", who: "Finance", d: "Prepares the payment request and shows the date it is due for that amount.", a: "Confirm the payment reference.", p: "no", big: true, g: "Needs the finance system. Payment slips past the regulator's days with nobody watching." },
+    { t: "Completed", o: "system", who: "IIP", d: "Marks the claim settled, tells the customer, asks for a rating and updates pricing.", a: "Nothing.", p: "partly", g: "" },
+  ] },
+  { title: "Keeping the customer", starts: "A policy has an end date.", ends: "Renewed, or recorded as lapsed with a win-back message.", steps: [
+    { t: "Watch end dates", o: "system", who: "IIP", d: "Finds cover ending in 60 days and the busiest months.", a: "Nothing.", p: "partly", g: "" },
+    { t: "Draft the reminders", o: "agent", who: "Kato", d: "Writes one message for the group and lists who gets it.", a: "Nothing.", p: "partly", big: true, g: "A reminder is not a renewal quote, so the customer still has to ask for the price." },
+    { t: "Approve the message", o: "human", who: "Sales officer", d: "Approve in Today, or give a standing approval.", a: "Approve, edit or set aside.", p: "partly", g: "Approvals pile up and renewals go out late." },
+    { t: "Win back lapsed cover", o: "agent", who: "Kato", d: "Drafts a message to customers whose cover just ended.", a: "Approve in Today.", p: "no", g: "" },
+    { t: "Warn of outside events", o: "agent", who: "Kato", d: "Matches an event such as heavy rain to the customers exposed. Needs a data feed.", a: "Approve in Today.", p: "no", g: "" },
+  ] },
+  { title: "Pricing", starts: "A period of premiums and claims has passed.", ends: "New rates are used by every new quote.", steps: [
+    { t: "Gather experience", o: "system", who: "IIP", d: "Adds up premium, claims paid and policies by class.", a: "Nothing.", p: "no", g: "" },
+    { t: "Propose a rate change", o: "agent", who: "The assistant", d: "Compares claims to premium against the target and drafts a new rate where it is far off.", a: "Nothing.", p: "no", g: "" },
+    { t: "Actuary approves", o: "human", prep: true, who: "Actuary", d: "Shows the figures behind the proposal.", a: "Approve the rate, change it, or keep the old one.", p: "no", big: true, g: "Small insurers have no actuary, so the decision falls to someone with no way to judge it." },
+  ] },
+  { title: "A working day", starts: "A person signs in.", ends: "Everything that needed a person has been decided.", steps: [
+    { t: "Prepare the day", o: "agent", who: "The assistant", d: "Has already prepared drafts, reminders, offers and recommendations.", a: "Nothing.", p: "no", g: "" },
+    { t: "Read Today", o: "human", prep: true, who: "Each person", d: "Shows what needs this person, by role.", a: "Approve, edit, or set aside.", p: "no", big: true, g: "Everything looks urgent, so nothing is ranked and the day starts with the wrong item." },
+    { t: "Answer the pop-up", o: "human", who: "Each person", d: "Tells you when something new is ready.", a: "Approve, review or leave for later.", p: "no", g: "Interruptions that people learn to ignore." },
+    { t: "Decide the judgement calls", o: "human", who: "Each person", d: "Flags high risk and refused offers. It never decides them.", a: "Open the case.", p: "no", g: "" },
+  ] },
+];
+
+DEFAULT.push(
+  { title: "Connecting documents and email", starts: "An insurer wants IIP to use the papers and emails it already has.", ends: "IIP reads them, keeps up with changes, and the insurer can see and remove what it has been given.", steps: [
+    { t: "Choose where the papers live", o: "agent", who: "Kato", d: "Asks where documents are kept (the computer, Google Drive, SharePoint) and where claim emails arrive (Outlook), and recommends where to start.", a: "Answer in a sentence.", p: "partly", g: "The owner does not know where everything is, or the papers are on several people's laptops." },
+    { t: "Allow access", o: "human", who: "The owner or IT", d: "Opens the provider's own window to sign in and allow IIP to read. IIP never sees the password.", a: "Sign in and press Allow.", p: "partly", big: true, g: "Many insurers need their IT department or a Microsoft or Google admin to approve access, and the owner waits days. Real Drive, SharePoint and Outlook approvals are not verified here: the twin only simulates the windows." },
+    { t: "Pick the folders and mailboxes", o: "human", prep: true, who: "The owner", d: "Shows what it can see and suggests the folders that look like policy wordings, claim forms and customer lists. Everything else stays out.", a: "Tick the ones to use.", p: "unknown", g: "A folder holds private HR or finance papers and the owner is not sure what will be read." },
+    { t: "Read and sort", o: "agent", who: "Kato", d: "Reads the papers, sorts them (wording, rate sheet, claim form, customer list) and prepares products, rules and messages with the sentence each came from.", a: "Nothing.", p: "partly", g: "Scanned papers and old versions. Two versions of one wording are read as a conflict." },
+    { t: "Show what it found", o: "human", prep: true, who: "The owner", d: "Lists each paper and what was taken from it, so a wrong reading can be fixed before anything goes live.", a: "Check, change, approve.", p: "partly", g: "The owner approves without opening the sources." },
+    { t: "Keep up with changes", o: "system", who: "IIP", d: "Watches the chosen folders. A new wording version is flagged for the owner, not applied silently.", a: "Nothing until something changes.", p: "unknown", big: true, g: "A wording changes in Drive and IIP keeps quoting the old rule, or applies the new one to open claims." },
+    { t: "Attach claim emails", o: "agent", who: "Kato", d: "Matches an email with photos or a repair estimate to the right claim and adds it to the file.", a: "Nothing.", p: "unknown", g: "Emails that name no claim number, sent from a personal address, or with the papers in a link." },
+    { t: "Draft replies from Outlook", o: "human", prep: true, who: "Claims officer", d: "Drafts a reply in the officer's own mailbox. The officer sends it.", a: "Edit and send.", p: "unknown", g: "A reply sent in the wrong tone or with the wrong amount, if the officer does not read it." },
+    { t: "See and remove access", o: "human", who: "The owner", d: "Shows what IIP can read and lets the owner stop it, with the papers already read kept or deleted as chosen.", a: "Disconnect.", p: "unknown", g: "Without this, the owner will not trust the connection." },
+  ] },
+  { title: "Explaining cover in plain words", starts: "A customer or prospect asks what a policy covers.", ends: "They understand it well enough to buy, to claim, or to say no with confidence.", steps: [
+    { t: "Customer asks a question", o: "customer", who: "The customer", d: "Asks on WhatsApp in their own words and language: what is covered, what is the excess, what do I do after an accident.", a: "Ask.", p: "partly", g: "The question is in Luganda, or mixed with English, and the answer comes back in policy language." },
+    { t: "Find the answer in the wording", o: "agent", who: "Kato", d: "Looks up the insurer's own wording and rules and answers from them, with the sentence it came from.", a: "Nothing.", p: "partly", big: true, g: "Answering from general knowledge when the wording is silent, which would promise cover that does not exist." },
+    { t: "Say it simply", o: "agent", who: "Kato", d: "Rewrites the answer in short plain sentences, with an example in the customer's own situation.", a: "Nothing.", p: "unknown", g: "A simple answer that quietly drops an exclusion." },
+    { t: "Hand over when unsure", o: "human", who: "Customer service officer", d: "When the wording is unclear or the customer is upset, an officer is asked to call.", a: "Call the customer.", p: "partly", g: "The officer is not told what was already said and starts again." },
+    { t: "Check the explanation was understood", o: "agent", who: "Kato", d: "Asks one short question to see whether the customer understood, such as what they would do after a crash.", a: "Nothing.", p: "no", proposed: true, g: "" },
+  ] },
+  { title: "Premium collection", starts: "A policy needs a payment, new or renewed.", ends: "The premium is confirmed against the right policy.", steps: [
+    { t: "Ask for the payment", o: "agent", who: "Kato", d: "Sends the amount, the due date and how to pay.", a: "Nothing.", p: "no", g: "The message looks like a scam. Customers do not know the payment details are real." },
+    { t: "Pay", o: "customer", who: "The customer", d: "Pays by mobile money or bank transfer.", a: "Pay and keep the reference.", p: "no", big: true, g: "No payment provider is connected, so the customer pays and then waits for a person to notice. For micro cover, small and often is the norm, which one monthly step may not suit." },
+    { t: "Match the payment", o: "system", who: "IIP", d: "Matches the reference and amount to the policy.", a: "Nothing.", p: "no", g: "Wrong reference, one payment covering two policies, or part payment." },
+    { t: "Handle what does not match", o: "human", who: "Finance", d: "Resolves payments that match nothing.", a: "Match by hand.", p: "no", g: "The queue is not watched and the customer's cover starts late." },
+    { t: "Confirm cover has started", o: "agent", who: "Kato", d: "Tells the customer cover is active and from when.", a: "Nothing.", p: "no", g: "" },
+    { t: "Chase a missed payment", o: "agent", who: "Kato", d: "Sends a kind reminder before cover lapses.", a: "Nothing.", p: "no", g: "Reminders at the wrong time, or too many, and the customer leaves." },
+  ] },
+  { title: "Fraud review", starts: "A claim or quote triggers one of the approved fraud checks.", ends: "A person has looked, and the claim moves on or is declined with a reason.", steps: [
+    { t: "A check fires", o: "agent", who: "Kato", d: "A document looks edited, the same file appears twice, the lines do not add up, or a claim comes too soon after cover began.", a: "Nothing.", p: "partly", g: "Checks that fire on honest claims teach staff to ignore them." },
+    { t: "The claim stops or the officer is told", o: "system", who: "IIP", d: "Each check is set to stop the claim, tell the officer, or be off. A stopped claim cannot go for approval.", a: "Nothing.", p: "partly", g: "" },
+    { t: "A person looks", o: "human", prep: true, who: "Claims manager or compliance", d: "Sees the reason, the evidence and what is often innocent, and records what they found.", a: "Clear it, or take it further.", p: "partly", big: true, g: "Nobody holds the Compliance role in a small insurer, so it falls to someone already busy. The customer waits with no news." },
+    { t: "Ask the customer", o: "human", who: "Claims officer", d: "Asks for the original document or an explanation, without accusing.", a: "Send the request.", p: "no", g: "A customer who feels accused withdraws." },
+    { t: "Decide", o: "human", who: "Head of claims", d: "Pays, declines with a written reason, or refers outside.", a: "Decide.", p: "partly", g: "" },
+    { t: "Learn from it", o: "agent", who: "Kato", d: "Records what was found so the checks can be tuned.", a: "Nothing.", p: "no", proposed: true, g: "" },
+  ] },
+  { title: "Team and permissions", starts: "The insurer hires or changes someone's job.", ends: "The right person has the right access, and nobody keeps access they should not.", steps: [
+    { t: "Add the person", o: "human", prep: true, who: "The owner or administrator", d: "A role is suggested from the job title. The person is invited by email or WhatsApp.", a: "Check the role and send.", p: "partly", g: "The owner gives everyone the Administrator role to avoid trouble." },
+    { t: "Check who covers what", o: "system", who: "IIP", d: "Shows which approvals have nobody to make them.", a: "Nothing.", p: "no", g: "" },
+    { t: "Change a role", o: "human", who: "Administrator", d: "Moves someone to a new role. Approvals already waiting for them are handed on.", a: "Change.", p: "unknown", g: "Claims stay stuck with someone who has left or moved." },
+    { t: "Remove someone who leaves", o: "human", who: "Administrator", d: "Ends their access the same day and hands their open work to someone else.", a: "Remove.", p: "unknown", big: true, g: "A leaver keeps access to customer data. This is a regulatory risk." },
+    { t: "Review who can do what", o: "agent", who: "The assistant", d: "Each quarter, lists who can approve what, and who has not signed in.", a: "Confirm.", p: "no", proposed: true, g: "" },
+  ] },
+  { title: "Selling through partners", starts: "A broker, agent or bank brings a customer.", ends: "The customer is covered, the partner is credited, and the customer is looked after by the insurer.", steps: [
+    { t: "Partner is registered", o: "human", who: "Sales manager", d: "Records the broker, agent or bank, its terms and its commission.", a: "Add the partner.", p: "no", g: "Partners are managed in a spreadsheet and nobody can say what is owed." },
+    { t: "Partner starts a sale", o: "customer", who: "Partner and customer", d: "The partner gives the customer a link or a number to the insurer's WhatsApp.", a: "Share the link.", p: "partly", big: true, g: "Bancassurance and broker sales are where much of the micro market is. Nothing yet records which partner a customer came through." },
+    { t: "Sale follows the normal path", o: "agent", who: "Kato", d: "Consent, quote, documents, underwriting, payment, policy.", a: "Nothing.", p: "partly", g: "" },
+    { t: "Credit the partner", o: "system", who: "IIP", d: "Records the sale against the partner and works out the commission.", a: "Nothing.", p: "no", g: "" },
+    { t: "Pay commission", o: "human", who: "Finance", d: "Approves and pays commission after the premium is received.", a: "Approve.", p: "no", g: "" },
+    { t: "Keep the customer with the insurer", o: "agent", who: "Kato", d: "Renewals and claims go to the insurer directly, unless the partner is to handle them.", a: "Nothing.", p: "no", g: "The customer thinks the bank is their insurer and calls the bank with a claim." },
+  ] },
+  { title: "Changes, cancellations and refunds", starts: "A customer wants to change or end a policy.", ends: "The policy is changed or ended and the money difference is settled.", steps: [
+    { t: "Customer asks", o: "customer", who: "The customer", d: "Asks to add a driver, change the vehicle, change the sum insured, or cancel.", a: "Say what they want.", p: "no", g: "The only way is to call the office, so they do not bother." },
+    { t: "Work out the difference", o: "system", who: "IIP", d: "Works out the extra premium or the refund.", a: "Nothing.", p: "no", g: "" },
+    { t: "Approve the change", o: "human", prep: true, who: "Underwriter", d: "Approves what changes the risk, or a refund above a limit.", a: "Approve or decline.", p: "no", g: "" },
+    { t: "Issue the new schedule", o: "agent", who: "Kato", d: "Sends the new schedule and says what changed.", a: "Nothing.", p: "no", g: "" },
+    { t: "Pay or refund", o: "human", who: "Finance", d: "Collects the extra or sends the refund.", a: "Confirm.", p: "no", g: "Refunds are slow and the customer tells others." },
+  ] },
+  { title: "Questions and complaints", starts: "A customer is unhappy or confused.", ends: "They have an answer, or the complaint is settled inside the insurer, or it goes to the regulator.", steps: [
+    { t: "Customer complains", o: "customer", who: "The customer", d: "Sends a message about a delay, a refusal or the amount.", a: "Say what is wrong.", p: "partly", g: "The complaint is lost in an ordinary chat." },
+    { t: "Recognise a complaint", o: "agent", who: "Kato", d: "Separates a question from a complaint and starts the complaint clock.", a: "Nothing.", p: "no", g: "A complaint treated as a question, then missed." },
+    { t: "Look into it", o: "human", who: "Claims manager", d: "Reads the file and the history.", a: "Decide the answer.", p: "no", g: "" },
+    { t: "Reply", o: "human", prep: true, who: "Claims manager", d: "A reply is drafted from the file for the manager to edit.", a: "Edit and send.", p: "no", g: "" },
+    { t: "Appeal or refer", o: "human", who: "Head of claims", d: "If the customer is still unhappy, a formal appeal. After that, the regulator's complaints bureau.", a: "Hear the appeal.", p: "no", proposed: true, g: "Without an internal appeal, every dispute goes to the regulator." },
+  ] },
+  { title: "Designing a microinsurance product", starts: "The insurer wants a product that ordinary people can afford and understand.", ends: "A product is approved, priced and ready to sell on WhatsApp.", steps: [
+    { t: "Say who it is for", o: "human", who: "Product owner", d: "Describes the customer: a boda boda rider, a market trader, a farmer, a family.", a: "Describe the customer.", p: "unknown", big: true, g: "Insurers design for themselves, not the customer. This is where the 0.87% starts." },
+    { t: "Draft the cover", o: "agent", who: "Kato", d: "Suggests what to cover and exclude in plain words, from the insurer's existing wordings and local examples.", a: "Nothing.", p: "unknown", g: "A cover so narrow the customer is let down at claim time." },
+    { t: "Price it", o: "agent", who: "The assistant", d: "Proposes a premium that fits small, frequent payments.", a: "Nothing.", p: "no", g: "" },
+    { t: "Test the wording on real people", o: "human", who: "Product owner", d: "Reads it to a few customers and asks what they understood.", a: "Change it.", p: "no", proposed: true, g: "" },
+    { t: "Approve the product", o: "human", who: "Head of underwriting", d: "Approves wording, price, documents and claim steps together.", a: "Approve.", p: "partly", g: "" },
+    { t: "Publish it", o: "system", who: "IIP", d: "Makes the product available to quote and sell on WhatsApp.", a: "Nothing.", p: "partly", g: "" },
+  ] },
+  { title: "Reporting to the regulator", starts: "A reporting date comes round.", ends: "The return is prepared, checked by a person and sent.", steps: [
+    { t: "Collect the figures", o: "system", who: "IIP", d: "Adds up premiums, claims and complaints for the period.", a: "Nothing.", p: "unknown", g: "" },
+    { t: "Prepare the return", o: "agent", who: "The assistant", d: "Fills the return from the figures and lists anything that does not add up.", a: "Nothing.", p: "unknown", g: "" },
+    { t: "Check and sign", o: "human", prep: true, who: "Compliance or finance", d: "Reviews the return and signs it.", a: "Check and sign.", p: "unknown", g: "Nobody holds the Compliance role." },
+    { t: "Send it", o: "human", who: "Compliance", d: "Sends it in the way the regulator requires.", a: "Send.", p: "unknown", g: "" },
+  ] },
+  { title: "Reinsurance and recoveries", starts: "A claim is large, or someone else was at fault.", ends: "The reinsurer or the person at fault has been asked, and what comes back is recorded.", steps: [
+    { t: "Flag a large claim", o: "system", who: "IIP", d: "Flags a claim over the reinsurance threshold as soon as the final report is in.", a: "Nothing.", p: "unknown", g: "The call to the reinsurer comes too late." },
+    { t: "Notify the reinsurer", o: "human", who: "Head of claims", d: "Sends the notice with the claim pack.", a: "Send.", p: "unknown", g: "" },
+    { t: "Pursue the person at fault", o: "human", who: "Claims manager", d: "Records and chases recovery from the other party or their insurer.", a: "Follow up.", p: "unknown", g: "Recoveries are never chased because nobody is reminded." },
+    { t: "Record what comes back", o: "human", who: "Finance", d: "Matches money received to the claim.", a: "Record.", p: "unknown", g: "" },
+  ] },
+);
+const ORDER = ["Setting up the insurer", "Connecting documents and email", "Claim to completion", "Customer acquisition", "Explaining cover in plain words", "Premium collection", "Fraud review", "Signing in", "Team and permissions", "Selling through partners", "Changes, cancellations and refunds", "Keeping the customer", "Questions and complaints", "Designing a microinsurance product", "Pricing", "Reporting to the regulator", "Reinsurance and recoveries", "A working day"];
+DEFAULT.sort((a, b) => ORDER.indexOf(a.title) - ORDER.indexOf(b.title));
+
+const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const newId = () => "new-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+DEFAULT.forEach((f) => { f.id = slug(f.title); f.steps.forEach((x, i) => (x.id = f.id + ":" + i)); });
+const BASE = JSON.parse(JSON.stringify(DEFAULT));   // the original, so every edit can be compared with it
+const KEY = "iip.workflowmap.v2";
+let flows = JSON.parse(JSON.stringify(DEFAULT));
+let cur = 0, sel = -1, sdlc = 1, gapsOnly = false, pstep = -1, playing = false, timer = 0, mode = "fixed";
+try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.flows && s.flows.length) flows = s.flows; } catch (e) {}
+// Workflows saved before ids existed: match them to the original by name.
+flows.forEach((f) => {
+  if (!f.id) { const b = BASE.find((x) => x.title === f.title); f.id = b ? b.id : newId(); }
+  const b = BASE.find((x) => x.id === f.id);
+  f.steps.forEach((x) => { if (!x.id) { const m = b && b.steps.find((y) => y.t === x.t); x.id = m ? m.id : newId(); } });
+});
+let sugs = {};   // decisions on my suggestions: { id: { status: "approved" | "rejected", comment, orig } }
+try { const t = JSON.parse(localStorage.getItem(KEY) || "null"); if (t && t.sugs) sugs = t.sugs; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ flows, sugs })); } catch (e) {} if (window.updateEdits) updateEdits(); };
+const real = (f) => f.steps.filter((x) => !x.suggested);
+
+// My suggestions. Each one answers a drop-off risk. It can change the step it is attached to (patch) and add steps after it (adds).
+// Nothing changes the map until it is approved, but suggested steps are drawn dashed so the proposed flow can be seen.
+const SUG = [];
+const S = (flow, step, summary, why, patch, adds, laws, practice) => SUG.push({ id: "s" + (SUG.length + 1), flow, step, summary, why, patch: patch || null, adds: adds || [], laws: laws || [], practice: practice || "" });
+// The 19 laws of UX from Jon Yablonski's Laws of UX, as the owner shared them. Each suggestion names the laws it serves.
+const LAWS = {
+  aesthetic: ["Aesthetic-usability effect", "People trust and find easier what looks well made. For money and insurance, a scruffy message looks like a scam."],
+  doherty: ["Doherty threshold", "Answer in under about 0.4 seconds, or show at once that work has started, so nobody waits wondering."],
+  fitts: ["Fitts's law", "Make the next action big and close: a button under the message, not something to type."],
+  hick: ["Hick's law", "More choices, slower decisions. Offer two or three, break big tasks into small steps."],
+  jakob: ["Jakob's law", "People expect it to work like what they already use: WhatsApp, mobile money, Google or Microsoft sign-in."],
+  region: ["Law of common region", "Things inside one boundary are read as one group, so keep a question inside the box it affects."],
+  pragnanz: ["Law of Pr\u00e4gnanz", "People read things in the simplest form, so give the plain version first: one amount, one date, one sentence."],
+  proximity: ["Law of proximity", "Things near each other are read as related, so put a question next to the button it holds up."],
+  similarity: ["Law of similarity", "Things that look alike are read as alike, so use the same words and look for the same state everywhere."],
+  connected: ["Law of uniform connectedness", "Things joined by a line or frame are read as related, so keep a claim, its papers and its messages together."],
+  miller: ["Miller's law", "People hold about seven things in mind, fewer under stress. Ask for one thing at a time, list five at most."],
+  occam: ["Occam's razor", "Of two ways that work, choose the one with fewer steps and fewer assumptions."],
+  pareto: ["Pareto principle", "About 80% of the effect comes from 20% of the causes, so fix the most common case first."],
+  parkinson: ["Parkinson's law", "Work fills the time it is given, so give every step a clear deadline and show it."],
+  postel: ["Postel's law", "Accept what people send in any form; be careful and exact in what you send back."],
+  serial: ["Serial position effect", "People remember the first and last things best, so put what matters first and end on a good note."],
+  tesler: ["Tesler's law", "Some complexity cannot be removed. The system should carry it, not the customer or the insurer."],
+  restorff: ["Von Restorff effect", "The one thing that looks different is the one remembered, so make only the key action or warning stand out."],
+  zeigarnik: ["Zeigarnik effect", "Unfinished tasks stay on people's minds, so show progress and bring them back to what is left."],
+};
+const IRA = "Uganda's IRA claims guidelines (undated, so confirm they still apply)";
+const A = (t, o, who, d, a, extra) => Object.assign({ t, o, who, d, a, p: "no", g: "" }, extra || {});
+
+S("Setting up the insurer", "Give the documents", "Ask for one product's wording first, let the rest come later, and offer questions if there are no papers.", "Documents are scattered or out of date, and Drive or SharePoint need platform setup. Waiting for everything stops the owner before they see anything work.",
+  { t: "Send one product's wording", d: "Asks only for the wording of the product they sell most. It can be forwarded by email or WhatsApp, photographed, or chosen from the computer. The rest can come later from the same place.", a: "Send one file." },
+  [A("Or answer Kato's questions", "agent", "Kato", "With no papers at hand, Kato asks plain questions (what you sell, to whom, what you will not pay for, who approves) and drafts the product from a starter template for the owner to approve.", "Answer a few questions."),
+   A("Add the other papers later", "human", "The owner", "Whenever they find more papers, they send them the same way. Kato reads each and says what it changed.", "Send more when ready.")]);
+S("Setting up the insurer", "Read the documents", "Show three random facts with their source sentences before the owner approves anything.", "A wrong reading of a scanned or messy paper is only caught if the owner opens the sources, and many will not.", null,
+  [A("Confirm three facts", "human", "The owner", "Shows three facts picked at random with the sentence each came from. If one is wrong, Kato re-reads that paper and asks again.", "Confirm or correct each.", { prep: true })]);
+S("Setting up the insurer", "Check and approve", "Approve one product at a time, starting with the one they sell most, with a short summary first.", "Too much to read in one sitting, so people approve without reading.",
+  { d: "Approves one product at a time, starting with the one they sell most. Each shows a short summary first, and the details open only if wanted.", a: "Approve the first product, then the next when ready." });
+S("Setting up the insurer", "Connect WhatsApp", "Let the owner chat with Kato on a shared practice number while Meta approval is pending.", "Meta approval and business verification can take days, and setup would stall at its most exciting moment.", null,
+  [A("Try it on a practice number", "human", "The owner", "While approval is pending, the owner chats with Kato from their own phone on a shared practice number, so they see their products working at once.", "Send Kato a message.")]);
+S("Setting up the insurer", "Invite the team", "Ask the owner to name a stand-in for every approval nobody holds yet.", "A claim over a limit waits with nobody able to approve it.", null,
+  [A("Name a stand-in approver", "human", "The owner", "For each approval with nobody named, the owner picks who can approve it for now. It is recorded, and shown as a gap until a real person joins.", "Pick a stand-in.")]);
+S("Setting up the insurer", "Go live", "Run a practice claim and a practice quote with the owner before switching on.", "The owner never tests before customers arrive.",
+  { d: "Before switching on, Kato runs a practice claim and a practice quote with the owner and asks them to confirm each looks right. Then the approved rules apply.", a: "Do the practice, then press Go live." });
+
+S("Connecting documents and email", "Pick the folders and mailboxes", "Start with one folder or one mailbox label the owner chooses, never the whole drive.", "A folder may hold private HR or finance papers, and the owner is unsure what will be read.",
+  { d: "Starts with one folder, or one mailbox label, that the owner chooses. Everything else stays out until they add it. Shows what it can see before reading anything.", a: "Choose one folder." });
+S("Connecting documents and email", "Allow access", "If the owner cannot approve access, write the request for their IT admin and send it.", "Many insurers need an IT or Microsoft or Google admin to approve access, and the owner waits days.", null,
+  [A("Write the request for IT", "agent", "Kato", "Writes a short note for the owner's IT or Microsoft or Google admin, naming exactly what is asked for, why, and that it can be removed at any time, and sends it.", "Review and send."),
+   A("IT approves access", "human", "IT or the admin", "Approves access once. Kato tells the owner when it is done and carries on.", "Approve.")]);
+S("Connecting documents and email", "Keep up with changes", "Show what is different in a new wording and ask before using it. Open claims keep the old one.", "A wording changes in Drive and IIP keeps quoting the old rule, or applies the new rule to claims already open.",
+  { d: "When a watched wording changes, shows what is different and asks before using it. Claims already open keep the version they started with.", a: "Approve the new version." });
+
+S("Claim to completion", "Reported", "Take the story in the customer's own words and language, then confirm in two lines what was understood.", "A long messy account, or a wrong claim type, sends the claim down the wrong list of documents.",
+  { d: "Takes the story in the customer's own words and language (a voice note is fine), then confirms in two lines what it understood and which papers will be needed.", a: "Confirm or correct." });
+S("Claim to completion", "Documents", "Ask again after a day for anything missing, and say where to get it.", "Papers are hard to get: the police report, repair quotes, a logbook held by a bank.", null,
+  [A("Chase missing papers kindly", "agent", "Kato", "A day later asks again for what is missing and says where to get it, such as which police station issues the report. Offers an officer's call if the customer is stuck.", "Nothing.")]);
+S("Claim to completion", "Approval", "If the approver has not acted in time, pass it to the next person and tell the customer.", "The approver is away, so the claim waits and the regulator's days run out.", null,
+  [A("Hand on if the approver is away", "system", "IIP", "If the approver has not acted by a set time, the claim goes to the next person with the authority, and the customer is told it is being looked at.", "Nothing.")]);
+S("Claim to completion", "Offer", "Explain in plain words how the amount was worked out, including the excess, before asking for a reply.", "Customers dispute the excess because nobody explained it.",
+  { d: "Works out the assessed amount less the excess, then explains it in plain words: what was assessed, what the customer pays first, and what they receive. Shows the date it is due.", a: "Send the offer." });
+S("Claim to completion", "Customer accepts", "After two days of silence, ask again, then ask an officer to call.", "The customer neither accepts nor refuses and nothing follows up.", null,
+  [A("Follow up silence", "agent", "Kato", "After two days with no reply, asks again by message, then asks an officer to call.", "Nothing.")]);
+S("Claim to completion", "Payment", "Warn finance two days before the regulator's date and tell the customer the date.", "Payment slips past the regulator's days with nobody watching.", null,
+  [A("Watch the payment date", "system", "IIP", "Warns finance two days before the due date for that amount, and tells the customer the date they can expect payment.", "Nothing.")]);
+
+S("Customer acquisition", "First contact", "Give each partner, agent or advert its own link or code so the first message carries where it came from.", "Nothing records where the customer came from, so the insurer cannot tell which source works or pay an agent.",
+  { d: "Each partner, agent or advert has its own link or code. The customer's first message carries it, so the source is recorded from the start.", a: "Say what they want." });
+S("Customer acquisition", "Greeting, consent and need", "Take consent in one short sentence in the customer's language, then ask one question.", "People who ignore the consent question stop here, and the wording has not been reviewed by a lawyer.",
+  { d: "Takes consent in one short sentence in the customer's language, with a link to the full terms, then asks one question: what are you trying to protect?", a: "Answer." });
+S("Customer acquisition", "Quote", "Show the price per week or month and per year, with one example of when it pays out.", "One rate per class looks wrong to the customer and does not show what they get.",
+  { d: "Shows the price per month and per year in plain words, with one example of when it pays out, from the current rate.", a: "Reply yes or no." });
+S("Customer acquisition", "Send the documents", "Check each photo as it arrives and say at once if it needs retaking.", "Blurry photos or the wrong page, with no clear prompt to send again.",
+  { d: "Checks each photo as it arrives, says at once if it is blurry or the wrong page, and shows how to retake it.", a: "Photograph and send." });
+S("Customer acquisition", "Underwriting decision", "When cover is declined, offer a different product or say plainly why and when to try again.", "A decline is a dead end, and the customer is lost to the market.", null,
+  [A("Offer something else", "agent", "Kato", "When cover is declined, offers a cheaper or different product, or says plainly why and when the customer may try again.", "Nothing.")]);
+S("Customer acquisition", "Pay the premium", "Allow small, frequent mobile money payments with the reference filled in.", "The likeliest place to lose a sale. For micro cover, one monthly step may not suit irregular income, and a wrong reference needs a person to fix.",
+  { d: "Pays by mobile money straight from the chat, in weekly or monthly amounts where the product allows, with the reference filled in so matching is automatic.", a: "Pay in the chat." });
+
+S("Explaining cover in plain words", "Find the answer in the wording", "Answer only from the wording. If it is silent, say so and offer an officer. Never guess.", "Answering from general knowledge when the wording is silent promises cover that does not exist.",
+  { d: "Answers only from the insurer's own wording, with the sentence it came from. If the wording is silent, says so and offers an officer, never a guess.", a: "Nothing." });
+
+S("Premium collection", "Ask for the payment", "Send the request from the insurer's verified WhatsApp name, with the policy number.", "The message looks like a scam, and customers do not trust payment details.",
+  { d: "Sends the amount, due date and how to pay from the insurer's verified WhatsApp name, with the insurer's name and the policy number, so it does not look like a scam.", a: "Nothing." });
+S("Premium collection", "Pay", "Offer weekly or monthly amounts so cover fits irregular income.", "No payment provider is connected, and one monthly payment may not suit people paid daily or seasonally.",
+  { d: "Offers weekly or monthly amounts where the product allows, paid from mobile money, so cover fits irregular income. The reference is filled in.", a: "Pay in the chat." });
+
+S("Fraud review", "A person looks", "If nobody holds the compliance role, the claims manager looks and a second person checks the large ones. Tell the customer it is being looked at.", "Small insurers have no compliance officer, so the review falls to someone busy, and the customer waits with no news.",
+  { who: "Claims manager, or compliance where there is one", d: "Sees the reason, the evidence and what is often innocent, and records what they found. Anything over the insurer's limit is checked by a second person." },
+  [A("Tell the customer it is being checked", "agent", "Kato", "Tells the customer the claim is being looked at, gives no reason, and promises a date for the next update.", "Nothing.")]);
+
+S("Signing in", "Receive the invitation", "If the link is not opened in two days, resend it once and tell the administrator.", "The invitation lands in spam, or expires unnoticed.", null,
+  [A("Resend if unopened", "system", "IIP", "If the link is not opened in two days, resends it once and tells the administrator. An expired link can be renewed in one tap.", "Nothing.")]);
+S("Signing in", "Show only what the role allows", "Use roles that match the insurer's real jobs, including finance and underwriter.", "The product has no Finance or Underwriter role and one supervisor role, so some people get too much or too little.",
+  { d: "Roles follow the insurer's real jobs: claims officer, claims manager, head of claims, finance, underwriter, compliance, administrator. Menu and buttons follow the role, and nobody approves what they prepared." });
+S("Signing in", "Land on Today", "Show up to five things first, in order, with one line on why each is first.", "A new person meets an empty or crowded page and does not know what to do first.",
+  { d: "Shows up to five things first, in order of what needs this person today, with one line on why each is first.", a: "Open the first item." });
+
+S("Team and permissions", "Remove someone who leaves", "End all access at once, hand their waiting approvals to a named person, and record who did it.", "A leaver keeps access to customer data, which is a regulatory risk.",
+  { d: "Ends all access at once, hands their waiting approvals to a named person, and records who did it and when." });
+
+S("Selling through partners", "Partner starts a sale", "Give each partner a link or code and tell the customer which insurer they are dealing with.", "Nothing records which partner a customer came through, and the customer thinks the bank is their insurer.",
+  { d: "Each partner gets a link or code. The customer's first message carries it, so the sale is credited, and the customer is told which insurer they are dealing with." });
+
+S("Keeping the customer", "Draft the reminders", "Include the renewal price and one reply to renew.", "A reminder is not a renewal quote, so the customer still has to ask for the price.",
+  { d: "Writes one message for the group that includes the renewal price and a single reply to renew, and lists who gets it." });
+
+S("Designing a microinsurance product", "Say who it is for", "Interview five people in the target group first, and have Kato record and summarise.", "Insurers design for themselves, not the customer. This is where the penetration gap starts.", null,
+  [A("Talk to five real customers", "human", "Product owner", "Talks to five people in the target group (a rider, a trader, a farmer) about what they fear and what they can pay. Kato records and summarises.", "Hold the conversations.", { p: "unknown" })]);
+
+S("Pricing", "Actuary approves", "Where there is no actuary, show a plain summary of why the rate changes and what happens if it does not.", "Small insurers have no actuary, so the decision falls to someone with no way to judge it.",
+  { who: "Actuary, or a named senior person", d: "Shows the figures behind the proposal and a plain summary: why the rate changes, and what happens if it stays." });
+
+S("A working day", "Read Today", "Rank items by what needs a decision today, with at most five at the top.", "Everything looks urgent, so nothing is ranked and the day starts with the wrong item.",
+  { d: "Shows what needs this person, ranked by what needs a decision today, with at most five at the top and one line on why." });
+
+// ---- From the UX law audit: steps where a workflow breaks a law in a way a customer or insurer would feel.
+S("Claim to completion", "Reported", "Reply at once with the claim reference and what happens next, before any slower checks run.", "A customer reporting a loss is anxious. Silence after the first message reads as being ignored.", null,
+  [A("Instant acknowledgement", "agent", "Kato", "Replies within a second or two with the claim reference, the name of the insurer, and the one thing to do next. Slower checks run after this.", "Nothing.")],
+  ["doherty", "zeigarnik", "serial"], IRA + " allow 3 working days to acknowledge a claim and list the documents. Doing it at once costs nothing and is the first impression.");
+S("Claim to completion", "Documents", "Ask for one paper at a time, with three buttons and a count of what has arrived.", "A list of five papers at once is too much for a person who has just had an accident, and typing replies is slow on a phone.",
+  { d: "Sends the claim form as a secure link in the insurer's name and colours, with what is known already filled in. Then asks for the other papers one at a time, each with three buttons (Send now, I do not have it, Help me get it), and shows a count such as 2 of 5 received.", a: "Tap a button or send a photo." },
+  null, ["miller", "hick", "fitts", "zeigarnik", "aesthetic"], IRA + " list the documents in the acknowledgement. Most insurers accept that some papers take time; an officer decides whether a missing one can be waived.");
+S("Claim to completion", "Cover and fraud checks", "Never use the word fraud with the customer, and have a person look within a working day.", "A claim that stops with no reason given, or with an accusation, loses the customer and invites a complaint.",
+  { d: "Checks the policy was in force on the day, the loss was not claimed twice, and the approved fraud checks. A stopped claim waits for a person, who must look within one working day. The customer is only told the papers are being checked and when to expect news." },
+  null, ["postel", "parkinson"]);
+S("Claim to completion", "Review", "Show the days left on the regulator's clock first, and link every point in the summary to its paper.", "Officers work to the time they are given, and a summary that cannot be checked is either trusted blindly or ignored.",
+  { d: "Reads the documents and the agent's summary, with each point one tap from the paper it came from, and the days left on the regulator's clock shown first. Decides whether an assessor is needed." },
+  null, ["parkinson", "restorff", "connected"]);
+S("Claim to completion", "Assessor", "Tell the customer who is coming, on which day and in which window.", "Waiting for an unknown visitor is the most anxious part of a claim, and a missed visit restarts it.", null,
+  [A("Tell the customer who is coming", "agent", "Kato", "Sends the assessor's name, the day and a two-hour window, with a button to ask for another time.", "Nothing.")],
+  ["zeigarnik", "pragnanz", "fitts"], IRA + " ask for an assessor to visit or be appointed within 3 working days, 5 if complex.");
+S("Claim to completion", "Customer accepts", "Two buttons under the offer, Accept or Talk to someone, and sign the discharge voucher on the phone.", "Typing a reply, printing a voucher and taking it to an office is where an accepted claim stalls.",
+  { d: "Gets two buttons under the offer: Accept, or Talk to someone. Accepting signs the discharge voucher on the phone.", a: "Tap Accept, or Talk to someone." },
+  null, ["fitts", "hick", "tesler"], IRA + " send the discharge voucher with the offer, and payment times run from the signed voucher.");
+S("Claim to completion", "If the customer disputes", "Give the customer a reference and the date they will hear back, and say plainly where to go next.", "A dispute with no date feels endless, and becomes a complaint to the regulator.",
+  { d: "A formal internal appeal with its own clock. The customer gets a reference and the date they will hear back, and is told plainly that they can go to the regulator's complaints bureau if still unhappy.", a: "Hear the appeal and decide by the date given." },
+  null, ["zeigarnik", "pragnanz"], IRA + " point unresolved disputes to the Complaints Bureau at the regulator.");
+S("Claim to completion", "Completed", "End warmly: the amount paid, the reference, a one-tap rating, and how to claim next time.", "People remember the end of an experience best. A claim that ends with silence is remembered as hard, whatever came before.",
+  { d: "Marks the claim settled and sends one last message: the amount paid, the payment reference, a thank-you, a rating from 1 to 5 as buttons, and one line on how to claim next time. The figures go to pricing." },
+  null, ["serial", "fitts", "aesthetic", "similarity"]);
+
+S("Customer acquisition", "Underwriting decision", "Accept standard cases at once and tell the customer when to expect an answer for the rest.", "A customer kept waiting with no date goes to another insurer, and an underwriter flooded with routine cases slows down the hard ones.",
+  { d: "The agent runs the checks. Cases inside the insurer's own limits are accepted at once; others go to the underwriter, and the customer is told when to expect an answer. A decline pings an officer on WhatsApp to call." },
+  null, ["doherty", "parkinson", "pareto"], "Insurers set underwriting limits in their delegated authority; inside them, most small policies need no individual review.");
+S("Customer acquisition", "Issue the policy", "Issue standard policies automatically within minutes of payment; an officer only for referred cases.", "The customer has paid and waits with no date promised, which is the worst moment to keep them waiting.",
+  { o: "agent", prep: false, who: "Kato, or an officer for referred cases", d: "Once payment is confirmed for standard cover, issues the schedule within minutes. Only cases the underwriter referred wait for an officer, with a date promised.", a: "Nothing for standard cover." },
+  null, ["doherty", "tesler", "parkinson"], "In Uganda cover starts when the premium is received (Insurance Act 2017, s.63(1), as reported).");
+S("Customer acquisition", "Welcome and how to claim", "Send three lines to remember, with how to claim first and last.", "A long policy schedule is not read. What people remember is the first and last line.",
+  { d: "Sends the schedule with three lines to remember: what it covers, what the customer pays first, and how to claim (send the word claim to this number). Asks them to save the number." },
+  null, ["miller", "serial", "jakob"]);
+
+S("Setting up the insurer", "Talk about the business", "At most four questions, each with tap choices, and accept a sentence that answers several.", "Open questions are slow to answer, and an owner asked too much before seeing anything gives up.",
+  { d: "Asks at most four questions, one at a time, each with tap choices, and accepts a sentence that answers several at once, by voice or text. Recommends where to start." },
+  null, ["hick", "postel", "miller"]);
+S("Setting up the insurer", "Settle what is unclear", "Show the question next to the Approve button it holds up, and hold up only that product.", "A question asked only in the chat leaves Approve greyed out with no reason on screen, so the owner thinks it is broken. This happened in the twin.",
+  { d: "When two documents disagree, shows the question next to the Approve button it holds up, with both sources, and holds up only that product. It never picks for the owner." },
+  null, ["proximity", "region", "restorff"]);
+S("Setting up the insurer", "Choose fraud checks", "Start from recommended settings and show the five that matter most first.", "Fourteen checks with three settings each is 42 decisions. People either switch all off or accept all without reading.",
+  { d: "Starts from recommended settings picked from the wording. Shows the five checks that matter most for this insurer first; the rest sit under More. Each can stop a claim, tell the officer, or be off." },
+  null, ["hick", "miller", "pareto"]);
+S("Setting up the insurer", "Invite the team", "Accept the staff list in any form: a spreadsheet, a photo of a printed list, or names typed in the chat.", "Asking for a particular format makes the owner stop and reformat, which is where they put it off.",
+  { d: "Accepts the staff list in any form (a spreadsheet, a photo of a printed list, or names typed in the chat) and suggests a role from each job title. Shows what nobody covers yet, and sends each person their own link." },
+  null, ["postel", "tesler"]);
+S("Setting up the insurer", "Check and approve", "If the owner stops part way, keep the progress on Today and send one reminder with the single next step.", "Setup is long; people stop to find a paper or ask a colleague and do not come back.", null,
+  [A("Pick up where you left off", "system", "IIP", "If the owner stops part way, the progress stays on Today (for example 3 of 7 done), and Kato sends one reminder the next day naming the single next step.", "Nothing.")],
+  ["zeigarnik", "serial"]);
+
+S("Connecting documents and email", "Allow access", "Use Google's or Microsoft's own sign-in window and list in plain words what IIP may read.", "An unfamiliar permission screen looks risky, and the owner closes it.",
+  { d: "Opens Google's or Microsoft's own sign-in window, the one people already know, after a short list in plain words of what IIP may read and what it never touches. IIP never sees the password." },
+  null, ["jakob", "aesthetic"]);
+S("Connecting documents and email", "Read and sort", "Show each paper as it is read, and show the first product as soon as its wording is read.", "Reading a whole folder takes minutes. A screen with no movement looks frozen.",
+  { d: "Shows each paper as it is read (4 of 18), and the first product appears as soon as its wording is read, not after the whole folder. Sorts the papers and prepares products, rules and messages with the sentence each came from." },
+  null, ["doherty", "zeigarnik"]);
+
+S("Explaining cover in plain words", "Customer asks a question", "Accept voice notes and any mix of English and Luganda, and answer in the language used.", "Many customers do not write long messages in English, and a voice note is what they already use.",
+  { d: "Asks on WhatsApp in their own words, by text or voice note, in English, Luganda or a mix. Kato answers in the language they used." },
+  null, ["postel", "jakob"], "Not checked: whether Kato's model handles Luganda well enough. Test before promising it.");
+S("Explaining cover in plain words", "Say it simply", "At most three short sentences and one example, and never drop an exclusion that applies.", "A long answer is not read, and a short one that hides an exclusion turns into a complaint at claim time.",
+  { d: "Answers in at most three short sentences in the customer's language, with one example from their own situation. If an exclusion applies, it is one of the three sentences." },
+  null, ["miller", "pragnanz", "postel"]);
+S("Explaining cover in plain words", "Hand over when unsure", "Pass the officer a summary of what was said, and tell the customer when to expect the call.", "Repeating the story to a person is the moment customers give up.",
+  { d: "When the wording is unclear or the customer is upset, an officer is asked to call, with a summary of what was already said, and the customer is told when to expect the call." },
+  null, ["tesler", "connected", "doherty"]);
+
+S("Premium collection", "Match the payment", "Match by phone number and amount when the reference is wrong, and hold part payments.", "A wrong reference should not delay someone's cover.",
+  { d: "Matches by reference, and where the reference is wrong, by the payer's phone number and the amount. Part payments are held against the policy and the customer is told what is left." },
+  null, ["postel", "tesler"]);
+S("Premium collection", "Confirm cover has started", "Within seconds of payment, say they are covered from that day and time.", "This is the moment the customer decides whether the insurer is real.",
+  { d: "Within seconds of the payment being confirmed, tells the customer they are covered from that day and time, with the policy number." },
+  null, ["doherty", "serial"], "In Uganda cover starts when the premium is received (Insurance Act 2017, s.63(1), as reported).");
+S("Premium collection", "Chase a missed payment", "Two kind reminders at most, then a person decides before cover lapses.", "Too many reminders feel like debt collection; none lets cover lapse without the customer knowing.",
+  { d: "Sends at most two kind reminders, three days before the due date and on the day, saying what the grace period is if the product has one. Then an officer decides before cover lapses." },
+  null, ["occam", "zeigarnik"]);
+
+S("Fraud review", "A check fires", "One line on why, one line on what is often innocent, and only stopping checks stand out.", "When every signal is red, staff stop reading them.",
+  { d: "Each signal says in one line why it fired and what is often innocent about it. Only checks set to stop a claim are made to stand out; the rest are a quiet note to the officer." },
+  null, ["restorff", "pragnanz"]);
+S("Fraud review", "Ask the customer", "Ask in neutral words, never mention fraud, and give a date.", "A customer who feels accused withdraws, honest or not.",
+  { d: "Asks for the original document or an explanation in neutral words, with no mention of fraud, and gives the date by which they will hear back." },
+  null, ["postel", "zeigarnik"]);
+
+S("Signing in", "Accept and set a password", "Let people sign in with the Google or Microsoft work account they already use, with a code to their phone.", "A new password is one more thing to forget, and a forgotten one stops a person on day two.",
+  { d: "Shows the insurer's name and the role being given. The person signs in with their existing Google or Microsoft work account, or chooses a password, and confirms a code sent to their phone.", a: "Sign in with the work account, or choose a password." },
+  null, ["jakob", "occam"], "Single sign-on is not built in the product.");
+S("Signing in", "First-time guide", "A checklist of three first tasks for the role, ticked off as they are done.", "A tour is skipped and forgotten; an unfinished checklist is remembered.",
+  { d: "Shows a checklist of three first tasks for the person's role (for an officer: open a claim, read its papers, send an update) and ticks them off as they are done." },
+  null, ["zeigarnik", "miller"]);
+
+S("Team and permissions", "Change a role", "Hand waiting approvals to the next person at once, and tell each person.", "Claims sit with someone who no longer has the authority, and nobody notices.",
+  { d: "Moves someone to a new role. Approvals waiting for them go at once to the next person with the authority, and each person is told." },
+  null, ["parkinson", "tesler"]);
+
+S("Selling through partners", "Pay commission", "Pay on a fixed day each month with a one-page statement the partner can check.", "Partners who cannot see what they are owed stop sending customers.",
+  { d: "Approves and pays commission after the premium is received, on a fixed day each month, with a one-page statement the partner can check." },
+  null, ["parkinson", "pragnanz"]);
+
+S("Changes, cancellations and refunds", "Customer asks", "Let them ask in their own words or tap one of four common changes.", "The only way today is to call the office, so most never ask and some cancel instead.",
+  { d: "Asks on WhatsApp in their own words, or taps one of four buttons: change the vehicle, add a driver, change the amount covered, cancel.", a: "Say it or tap it." },
+  null, ["jakob", "hick", "postel", "fitts"]);
+S("Changes, cancellations and refunds", "Work out the difference", "Say the difference at once in one sentence, with the date it applies from.", "A change with an unknown price feels like a trap.",
+  { d: "Works out the extra premium or the refund at once and states it in one sentence, with the date it applies from." },
+  null, ["doherty", "pragnanz"]);
+S("Changes, cancellations and refunds", "Pay or refund", "Refund to the number that paid, within a set number of days, and give the date.", "Slow refunds are what customers tell their friends about.",
+  { d: "Collects the extra by mobile money, or sends the refund to the number that paid within a set number of days, and tells the customer the date." },
+  null, ["parkinson", "zeigarnik", "jakob"]);
+
+S("Questions and complaints", "Customer complains", "Add a Make a complaint button to Kato's menu as well as accepting any message.", "People who cannot find how to complain complain to the regulator or on social media instead.",
+  { d: "Sends a message about a delay, a refusal or the amount, or taps Make a complaint in Kato's menu." },
+  null, ["fitts", "jakob"]);
+S("Questions and complaints", "Recognise a complaint", "Treat anything that sounds unhappy as a possible complaint, confirm once, then give a reference and a date.", "A complaint treated as a question is missed, and the clock runs out unseen.",
+  { d: "Treats anything that sounds unhappy as a possible complaint and asks once to confirm. A complaint gets a reference and the date of the answer at once, as the insurer's own complaints procedure sets." },
+  null, ["postel", "zeigarnik"], "Every insurer keeps a complaints procedure (the company folder has one), and the regulator runs a Complaints Bureau for what is not settled.");
+S("Questions and complaints", "Look into it", "Show the whole history on one page: the claim, every message and call, and decisions so far.", "Reading a complaint across three screens is how the key message is missed.",
+  { d: "Reads the file and the history on one page: the claim, every message and call, and the decisions so far, in order." },
+  null, ["connected", "region"]);
+
+S("Designing a microinsurance product", "Draft the cover", "At most five covered and five not covered, so it fits on one phone screen.", "Cover that does not fit on a screen is not understood, which is the root of the trust gap.",
+  { d: "Suggests what to cover and exclude in plain words, at most five of each so it fits on one phone screen, from the insurer's existing wordings and local examples." },
+  null, ["miller", "occam", "pragnanz"]);
+S("Designing a microinsurance product", "Price it", "Price it the way people already pay for airtime and data: small, weekly or monthly, by mobile money.", "A yearly premium is a large sum for someone paid daily or by season.",
+  { d: "Proposes a premium in the amounts people already pay for airtime and data: weekly or monthly, by mobile money." },
+  null, ["jakob", "pareto"]);
+
+S("Pricing", "Propose a rate change", "Start with the classes that carry most of the claims.", "Reviewing every class at once spreads the actuary thin.",
+  { d: "Compares claims to premium against the target and drafts a new rate only where it is far off, starting with the classes that carry most of the claims." },
+  null, ["pareto", "occam"]);
+
+S("A working day", "Answer the pop-up", "One pop-up at a time, never while typing; everything else waits on Today.", "Interruptions that arrive in bursts are ignored, including the one that mattered.",
+  { d: "Tells you when something new needs you, at most one at a time and never while you are typing. Anything less urgent waits on Today." },
+  null, ["hick", "restorff"]);
+S("A working day", "Decide the judgement calls", "Set the judgement calls apart at the top, with the days left on each.", "They are the decisions only a person can make, so they must not hide among routine approvals.",
+  { d: "Flags high risk and refused offers, set apart at the top with the days left on each. It never decides them." },
+  null, ["restorff", "parkinson"]);
+
+S("Keeping the customer", "Win back lapsed cover", "One short message with the price to restart and one reply to do it.", "A win-back message that asks the customer to call in is ignored.",
+  { d: "Drafts one short message to customers whose cover just ended, with the price to restart and a single reply to do it." },
+  null, ["occam", "fitts"]);
+
+S("Reporting to the regulator", "Collect the figures", "Start ten days before the deadline so there is time to check.", "A return prepared the day before is the one sent with errors.",
+  { d: "Adds up premiums, claims and complaints for the period, starting ten days before the deadline so there is time to check." },
+  null, ["parkinson"]);
+S("Reporting to the regulator", "Prepare the return", "Fill the regulator's own format, so the person only checks.", "Copying figures from one format to another is where mistakes come from.",
+  { d: "Fills the return in the regulator's own format from the figures, and lists anything that does not add up, so the person only checks." },
+  null, ["tesler", "jakob"], "Not checked: the regulator's current return formats.");
+
+S("Reinsurance and recoveries", "Notify the reinsurer", "Prepare the notice and claim pack from the claim, as soon as the final report is in.", "A late notice can cost the reinsurance recovery.",
+  { d: "Sends the notice with the claim pack, both prepared from the claim, as soon as the final report is in." },
+  null, ["tesler", "parkinson"], IRA + " ask for the reinsurance call to be made as soon as the final report is in.");
+S("Reinsurance and recoveries", "Pursue the person at fault", "Show each open recovery on Today with its next date until it is closed.", "Recoveries are never chased because nothing reminds anyone.",
+  { d: "Records and chases recovery from the other party or their insurer. Each open recovery shows its next date on Today until it is closed." },
+  null, ["zeigarnik", "parkinson"]);
+
+// The laws the first 34 suggestions serve, and what insurers do where it matters.
+const TAGS = { s1: ["tesler", "occam", "postel", "zeigarnik"], s2: ["miller", "tesler"], s3: ["hick", "miller", "serial"], s4: ["doherty", "zeigarnik"], s5: ["tesler"], s6: ["serial", "tesler"], s7: ["hick", "occam"], s8: ["tesler"], s9: ["restorff", "tesler"], s10: ["postel", "jakob"], s11: ["zeigarnik", "parkinson"], s12: ["parkinson"], s13: ["pragnanz", "tesler"], s14: ["zeigarnik", "parkinson"], s15: ["parkinson"], s16: ["tesler"], s17: ["miller", "hick", "occam"], s18: ["pragnanz", "jakob"], s19: ["postel", "doherty"], s20: ["jakob", "occam"], s21: ["jakob", "fitts", "tesler"], s22: ["postel"], s23: ["aesthetic", "jakob"], s24: ["jakob", "postel"], s25: ["parkinson", "tesler"], s26: ["zeigarnik"], s27: ["jakob", "similarity"], s28: ["miller", "serial", "restorff"], s29: ["tesler"], s30: ["tesler", "jakob"], s31: ["occam", "tesler"], s32: ["pareto", "jakob"], s33: ["pragnanz"], s34: ["miller", "hick", "serial"] };
+const PRACTICE = { s12: "IAIS core principles ask for segregation of duties in claims: the person who prepares does not approve.", s13: IRA + " ask for the offer within 5 working days of the final report or last document, with reasons for any deduction.", s15: IRA + " set payment within 10 working days up to UGX 10m, 15 up to 50m, 20 above, after the signed voucher.", s21: "In Uganda cover starts when the premium is received (Insurance Act 2017, s.63(1), as reported).", s11: IRA + " list the documents in the acknowledgement." };
+SUG.forEach((sg) => { if (TAGS[sg.id]) sg.laws = TAGS[sg.id]; if (PRACTICE[sg.id]) sg.practice = PRACTICE[sg.id]; });
+const lawPills = (ls) => ls.map((l) => `<span class="pill law" title="${esc(LAWS[l][1])}">${esc(LAWS[l][0])}</span>`).join("");
+
+const stat = (id) => (sugs[id] || {}).status || "pending";
+const baseFlow = (sg) => BASE.find((x) => x.title === sg.flow);
+const anchorOf = (sg) => { const b = baseFlow(sg); return b && b.steps.find((x) => x.t === sg.step); };
+const sugsOf = (f) => SUG.filter((sg) => { const b = baseFlow(sg); return b && b.id === f.id; });
+const pendingOf = (f) => sugsOf(f).filter((sg) => stat(sg.id) === "pending");
+function inject() {
+  for (const sg of SUG) {
+    const b = baseFlow(sg), a = anchorOf(sg); if (!b || !a) continue;
+    const f = flows.find((x) => x.id === b.id); if (!f) continue;
+    if (stat(sg.id) === "rejected" || f.steps.some((x) => x.sug === sg.id)) continue;
+    let at = f.steps.findIndex((x) => x.id === a.id); if (at < 0) continue;
+    while (f.steps[at + 1] && f.steps[at + 1].sug) at++;
+    sg.adds.forEach((x, k) => f.steps.splice(at + 1 + k, 0, Object.assign({}, x, { prep: !!x.prep, id: sg.id + ":" + k, sug: sg.id, suggested: stat(sg.id) !== "approved" })));
+  }
+}
+function decide(id, status) {
+  const sg = SUG.find((x) => x.id === id), rec = (sugs[id] = sugs[id] || {}), b = baseFlow(sg), f = flows.find((x) => x.id === b.id), a = f && f.steps.find((x) => x.id === anchorOf(sg).id), was = rec.status || "pending";
+  if (!f) return;
+  if (was === "approved") { if (a && rec.orig) Object.assign(a, rec.orig); f.steps.forEach((x) => { if (x.sug === id) x.suggested = true; }); }
+  if (was === "rejected") { rec.status = "pending"; inject(); }
+  if (status === "approved") {
+    if (sg.patch && a) { rec.orig = {}; for (const k in sg.patch) rec.orig[k] = a[k]; Object.assign(a, sg.patch); }
+    f.steps.forEach((x) => { if (x.sug === id) x.suggested = false; });
+  }
+  if (status === "rejected") f.steps = f.steps.filter((x) => x.sug !== id);
+  rec.status = status;
+  save(); renderAll();
+}
+inject();
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const dot = (c) => `<span class="dot" style="background:${c}"></span>`;
+const toast = (m) => { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2200); };
+const flow = () => flows[cur];
+
+// What each lifecycle step means for the workflow that is open, worked out from its own steps.
+function sdlcNote(i) {
+  const f = flow(), st = real(f), by = (fn) => st.filter(fn), names = (a) => (a.length ? a.map((x) => x.t).join(", ") : "none");
+  const cust = by((x) => x.o === "customer"), agent = by((x) => x.o === "agent"), human = by((x) => x.o === "human"), auto = by((x) => x.o === "system");
+  const gates = human.filter((x) => x.prep), alone = by((x) => x.o === "agent" || x.o === "system");
+  const no = by((x) => x.p === "no"), partly = by((x) => x.p === "partly"), unk = by((x) => x.p === "unknown");
+  const big = by((x) => x.big), risks = by((x) => x.g), calm = alone.filter((x) => !x.g);
+  const notes = [
+    `${f.title}. It starts when: ${f.starts || "not written yet"} It ends when: ${f.ends || "not written yet"} The wider goal: more people in Uganda insured (about 0.87% today, by your figure), so ask of each step whether it makes insurance easier to get, to understand or to claim on.`,
+    `${st.length} steps: ${cust.length} by the customer, ${agent.length} by an agent, ${human.length} by a person (${gates.length} of them prepared by an agent first), ${auto.length} automatic. Click a step to change its owner.${pendingOf(f).length ? ` ${pendingOf(f).length} suggestions from me are waiting for your answer, drawn as dashed steps.` : ""}`,
+    `To build: ${names(no)}. Partly built: ${names(partly)}.${unk.length ? ` Not checked against the product yet: ${names(unk)}.` : ""}`,
+    gates.length ? `Where a person must decide what an agent prepared: ${names(gates)}.${agent.length ? ` Agent-only steps to check for a missing human decision: ${names(agent)}.` : ""}` : `No step here has an agent preparing and a person deciding.${agent.length ? ` Agent-only steps to check: ${names(agent)}.` : ""}`,
+    big.length ? `Test these first with one real case each: ${big.map((x) => x.t + " (" + x.g + ")").join(" ")}` : risks.length ? `Test with one real case: ${names(risks)}.` : "No drop-off risks written for this workflow yet.",
+    `Start with the steps where an agent prepares and a person decides${gates.length ? ": " + names(gates) : ""}. Let agents act alone first on the low-risk steps${calm.length ? ": " + names(calm) : ""}.`,
+    `Count how many people start this workflow and how many reach the end. Watch where they stop: ${names(big.length ? big : risks)}.`,
+  ];
+  return notes[i];
+}
+function updateNote() { $("#sdlcNote").textContent = sdlcNote(sdlc); }
+function renderSdlc() {
+  $("#sdlc").innerHTML = SDLC.map((s, i) => `<button type="button" aria-pressed="${i === sdlc}" data-i="${i}">${i + 1}. ${esc(s[0])}</button>`).join("");
+  updateNote();
+  document.querySelectorAll("#sdlc button").forEach((b) => (b.onclick = () => { sdlc = +b.dataset.i; renderSdlc(); }));
+}
+
+function renderList() {
+  $("#flowList").innerHTML = flows.map((f, i) => {
+    const g = real(f).filter((s) => s.g).length, k = pendingOf(f).length;
+    return `<button class="flow" type="button" data-i="${i}" ${i === cur ? 'aria-current="true"' : ""}>${esc(f.title)}<small>${real(f).length} steps, ${g} drop-off ${g === 1 ? "risk" : "risks"}${k ? `, ${k} to review` : ""}</small></button>`;
+  }).join("");
+  document.querySelectorAll("#flowList .flow").forEach((b) => (b.onclick = () => { stop(); pstep = -1; cur = +b.dataset.i; sel = -1; renderAll(); }));
+}
+
+function renderHead() {
+  const f = flow();
+  updateNote();
+  $("#flowTitle").value = f.title; $("#flowStarts").value = f.starts; $("#flowEnds").value = f.ends;
+  const n = (o) => real(f).filter((s) => s.o === o).length;
+  const g = real(f).filter((s) => s.g).length, big = real(f).filter((s) => s.big).length;
+  const gap = real(f).filter((s) => s.p === "no" || s.p === "partly").length, unk = real(f).filter((s) => s.p === "unknown").length;
+  $("#summary").innerHTML = LANES.map((o) => `<span class="count">${dot(OWNERS[o].dot)}${n(o)} ${OWNERS[o].label.toLowerCase()}</span>`).join("")
+    + `<span class="count">${dot(PRODUCT.no.dot)}${gap} not fully built</span>${unk ? `<span class="count">${dot(PRODUCT.unknown.dot)}${unk} not checked yet</span>` : ""}<span class="count">${g} drop-off ${g === 1 ? "risk" : "risks"}, ${big} the biggest</span>`
+    + `<button class="btn primary" type="button" id="nextSug">Review suggestions (${SUG.filter((x) => stat(x.id) === "pending").length})</button>`
+    + `<label><input type="checkbox" id="gapsOnly" ${gapsOnly ? "checked" : ""}> Show only the biggest drop-offs</label>`;
+  $("#nextSug").onclick = nextSug;
+  $("#gapsOnly").onchange = (e) => { gapsOnly = e.target.checked; renderBoard(); };
+  $("#legend").innerHTML = Object.values(PRODUCT).map((p) => `<span>${dot(p.dot)}${p.label}</span>`).join("") + `<span><span class="pill">Agent prepares</span> A person still decides</span><span><span class="pill proposed">Proposed</span> Not built or agreed yet</span><span><span class="pill" style="border-color:#e08a00;color:#92400e">Biggest risk</span> Where the most insurers are likely to stop</span>`;
+}
+
+const COLW = 196, CARDW = 168, CARDH = 92, LANEH = 116, PADX = 24, LEFT = 0;
+// What the diagram shows: as it is today (no suggested steps), or with the suggestions waiting for an answer applied.
+function vis(f) {
+  const out = [];
+  f.steps.forEach((s, i) => {
+    if (mode === "today" && s.suggested) return;
+    if (mode !== "fixed") { out.push({ s, i }); return; }
+    const p = pendingOf(f).filter((sg) => sg.patch && (anchorOf(sg) || {}).id === s.id);
+    out.push(p.length ? { s: Object.assign({}, s, ...p.map((sg) => sg.patch), { fixed: true }), i } : { s, i });
+  });
+  return out;
+}
+function renderBoard() {
+  const f = flow(), board = $("#board"), edited = editedIds(), anchors = new Set(pendingOf(f).map((sg) => (anchorOf(sg) || {}).id));
+  const V = vis(f);
+  const w = PADX * 2 + V.length * COLW, h = LANES.length * LANEH;
+  board.style.width = w + "px"; board.style.height = h + "px";
+  let html = LANES.map((o, i) => `<div class="lane" style="top:${i * LANEH}px;height:${LANEH}px"><b>${dot(OWNERS[o].dot)}${OWNERS[o].label}</b></div>`).join("");
+  const pos = V.map((v, k) => ({ x: PADX + k * COLW, y: LANES.indexOf(v.s.o) * LANEH + 22 }));
+  let arrows = `<svg class="arrows" width="${w}" height="${h}"><defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#9aa3b2"/></marker></defs>`;
+  for (let i = 0; i < pos.length - 1; i++) {
+    const x1 = pos[i].x + CARDW, y1 = pos[i].y + CARDH / 2, x2 = pos[i + 1].x, y2 = pos[i + 1].y + CARDH / 2, mx = x1 + (x2 - x1) / 2;
+    arrows += `<path id="ar${i}" d="M${x1} ${y1} H${mx} V${y2} H${x2 - 1}" fill="none" stroke="#9aa3b2" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#ah)"/>`;
+  }
+  arrows += '<circle id="token" r="7" cx="-30" cy="-30" fill="#1769ff" stroke="#fff" stroke-width="2"/></svg>';
+  html += arrows + V.map(({ s, i }, k) => {
+    const p = PRODUCT[s.p];
+    return `<button type="button" class="card ${gapsOnly && !s.big ? "dim" : ""} ${pstep >= 0 && k > pstep ? "ahead" : ""} ${s.suggested || s.fixed ? "suggested" : ""}" data-i="${i}" data-k="${k}" aria-pressed="${i === sel}" style="left:${pos[k].x}px;top:${pos[k].y}px" aria-label="Step ${k + 1}: ${esc(s.t)}, ${OWNERS[s.o].label}, ${p.label}${s.g ? ", drop-off risk" : ""}">
+      <strong>${k + 1}. ${esc(s.t)}</strong><small>${esc(s.who)}</small>
+      <span class="meta">${dot(p.dot)}<span>${s.p === "yes" ? "Built" : s.p === "partly" ? "Partly" : s.p === "no" ? "Not built" : "Unchecked"}</span>${s.prep ? '<span class="pill">Agent prepares</span>' : ""}${s.proposed ? '<span class="pill proposed">Proposed</span>' : ""}${s.suggested ? '<span class="pill" style="border-color:#1769ff;color:#1769ff">Suggested</span>' : s.fixed ? '<span class="pill" style="border-color:#1769ff;color:#1769ff">Suggested change</span>' : anchors.has(s.id) && mode === "fixed" ? '<span class="pill" style="border-color:#1769ff;color:#1769ff">Suggestion</span>' : ""}${edited.has(s.id) ? '<span class="pill" style="border-color:#1769ff;color:#1769ff">Edited</span>' : ""}${s.big ? '<span class="pill" style="border-color:#e08a00;color:#92400e">Biggest risk</span>' : s.g ? '<span class="pill" style="border-color:#f0c36d">Risk</span>' : ""}</span></button>`;
+  }).join("");
+  board.innerHTML = html;
+  board.querySelectorAll(".card").forEach((c) => (c.onclick = () => { stop(); pstep = -1; sel = +c.dataset.i; renderBoard(); renderPanel(); if (innerWidth < 1100) $("#panel").scrollIntoView({ behavior: "smooth", block: "start" }); }));
+}
+
+function sugBox(f, s) {
+  const mine = sugsOf(f).filter((sg) => (anchorOf(sg) || {}).id === s.id || s.sug === sg.id);
+  return mine.map((sg) => {
+    const st = stat(sg.id), rec = sugs[sg.id] || {}, a = f.steps.find((x) => x.id === (anchorOf(sg) || {}).id);
+    const lines = [];
+    if (sg.patch && a) for (const k in sg.patch) lines.push(`<p class="change"><b>${FIELDS[k]}</b>${st === "approved" ? " (changed)" : ""}: ${st === "approved" ? "" : `was "${esc(shown(k, a[k]))}", `}suggested "${esc(shown(k, sg.patch[k]))}"</p>`);
+    if (sg.adds.length) lines.push(`<p class="change"><b>Adds ${sg.adds.length === 1 ? "a step" : sg.adds.length + " steps"}</b> after "${esc(sg.step)}": ${sg.adds.map((x) => esc(x.t)).join(", ")}${st === "approved" ? "" : ". Drawn dashed in the diagram until approved."}</p>`);
+    const label = st === "approved" ? "Approved" : st === "rejected" ? "Rejected" : "Waiting for your answer";
+    const btns = st === "pending"
+      ? `<button class="btn primary" type="button" data-sug="${sg.id}" data-act="approved">Approve</button><button class="btn" type="button" data-sug="${sg.id}" data-act="rejected">Reject</button>`
+      : `<button class="btn" type="button" data-sug="${sg.id}" data-act="pending">Change my answer</button>`;
+    return `<section class="sug ${st === "pending" ? "" : "done"}"><h2>Suggestion: ${label}</h2><p><b>${esc(sg.summary)}</b></p><p class="laws">${lawPills(sg.laws)}</p><p class="hint">Why: ${esc(sg.why)}</p>${sg.practice ? `<p class="hint">How insurers work: ${esc(sg.practice)}</p>` : ""}${lines.join("")}<div class="row">${btns}</div><textarea data-sugc="${sg.id}" aria-label="Your comment on this suggestion" placeholder="Your comment on this suggestion. Saved as you type.">${esc(rec.comment || "")}</textarea></section>`;
+  }).join("");
+}
+function bindSug(el) {
+  el.querySelectorAll("[data-act]").forEach((b) => (b.onclick = () => decide(b.dataset.sug, b.dataset.act)));
+  el.querySelectorAll("[data-sugc]").forEach((t) => (t.oninput = () => { const r = (sugs[t.dataset.sugc] = sugs[t.dataset.sugc] || {}); r.comment = t.value; save(); }));
+}
+function nextSug() {
+  const order = [];
+  flows.forEach((f, fi) => sugsOf(f).forEach((sg) => { if (stat(sg.id) !== "pending") return; const a = anchorOf(sg), si = f.steps.findIndex((x) => x.id === (a || {}).id); if (si >= 0) order.push({ fi, si, id: sg.id }); }));
+  if (!order.length) { toast("Nothing waiting. You have answered every suggestion."); return; }
+  order.sort((x, y) => x.fi - y.fi || x.si - y.si);
+  const here = order.findIndex((o) => o.fi > cur || (o.fi === cur && o.si > sel));
+  const go = order[here < 0 ? 0 : here];
+  stop(); pstep = -1; cur = go.fi; sel = go.si; renderAll();
+  if (innerWidth < 1100) $("#panel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function jump(id) {
+  const sg = SUG.find((x) => x.id === id), fi = flows.findIndex((x) => x.id === (baseFlow(sg) || {}).id);
+  if (fi < 0) return;
+  stop(); pstep = -1; cur = fi; sel = flows[fi].steps.findIndex((x) => x.id === (anchorOf(sg) || {}).id); renderAll();
+  if (innerWidth < 1100) $("#panel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function lawSection(f) {
+  const mine = sugsOf(f).filter((sg) => stat(sg.id) !== "rejected");
+  if (!mine.length) return "";
+  const used = Object.keys(LAWS).filter((l) => mine.some((sg) => sg.laws.includes(l)));
+  const waiting = pendingOf(f).length;
+  return `<h2>Laws of UX this workflow breaks today</h2>
+    <p class="hint">${used.length} of the 19 laws. Each fix below serves the laws named; click one to see it on the diagram.</p>
+    <ul class="lawlist">${used.map((l) => `<li><b title="${esc(LAWS[l][1])}">${esc(LAWS[l][0])}</b><ul>${mine.filter((sg) => sg.laws.includes(l)).map((sg) => `<li><button type="button" class="linkish" data-sugpick="${sg.id}">${esc(sg.summary)}</button>${stat(sg.id) === "approved" ? ' <span class="hint">(approved)</span>' : ""}</li>`).join("")}</ul></li>`).join("")}</ul>
+    ${waiting ? `<div class="row" style="margin-bottom:14px"><button class="btn" type="button" id="approveAll">Approve all ${waiting} here</button></div>` : ""}`;
+}
+function renderLaws() {
+  stop(); pstep = -1; sel = -1; renderBoard();
+  const el = $("#panel");
+  el.innerHTML = `<h2>The 19 laws of UX, across every workflow</h2>
+    <p class="hint">From Jon Yablonski's Laws of UX. Each law lists the fixes I suggest for it. Click one to open it.</p>
+    <ul class="lawlist">${Object.keys(LAWS).map((l) => { const fx = SUG.filter((sg) => sg.laws.includes(l) && stat(sg.id) !== "rejected"); return `<li><b>${esc(LAWS[l][0])}</b> <span class="hint">${fx.length} ${fx.length === 1 ? "fix" : "fixes"}</span><p class="hint" style="margin:2px 0 4px">${esc(LAWS[l][1])}</p><ul>${fx.map((sg) => `<li><button type="button" class="linkish" data-sugpick="${sg.id}">${esc(sg.flow)}: ${esc(sg.summary)}</button></li>`).join("")}</ul></li>`; }).join("")}</ul>`;
+  el.querySelectorAll("[data-sugpick]").forEach((b) => (b.onclick = () => jump(b.dataset.sugpick)));
+}
+function renderPanel() {
+  const f = flow(), s = f.steps[sel], el = $("#panel");
+  if (!s) {
+    const risky = f.steps.map((x, i) => ({ x, i })).filter((o) => o.x.g);
+    el.innerHTML = `<h2>About this workflow</h2>
+      <p><b>${esc(f.title)}</b></p>
+      <p class="hint">Starts: ${esc(f.starts)}<br>Ends: ${esc(f.ends)}</p>
+      <h2>Steps</h2>
+      <ol style="margin:0 0 12px;padding-left:20px">${f.steps.map((x, i) => `<li><button type="button" class="btn" style="border:0;padding:2px 0;min-height:32px;text-align:left;font-weight:400" data-pick="${i}">${esc(x.t)}</button> <span class="hint">${OWNERS[x.o].label}</span></li>`).join("")}</ol>
+      ${lawSection(f)}
+      ${pendingOf(f).length ? `<h2>My suggestions for this workflow</h2><ul style="margin:0 0 12px;padding-left:18px">${pendingOf(f).map((sg) => `<li><button type="button" class="btn" style="border:0;padding:2px 0;min-height:32px;text-align:left;font-weight:400" data-sugpick="${sg.id}">${esc(sg.summary)}</button></li>`).join("")}</ul>` : ""}
+      <h2>Where an insurer could fall off in this workflow</h2>
+      ${risky.length ? `<ul style="margin:0 0 12px;padding-left:18px">${risky.map((o) => `<li><b>${o.i + 1}. ${esc(o.x.t)}${o.x.big ? " (biggest)" : ""}.</b> ${esc(o.x.g)}</li>`).join("")}</ul>` : '<p class="hint">None written yet. Click a step to add one.</p>'}
+      <p class="hint">Click a step, here or in the diagram, to change it. These notes are guesses to test against real cases.</p>`;
+    el.querySelectorAll("[data-sugpick]").forEach((b) => (b.onclick = () => jump(b.dataset.sugpick)));
+    const all = $("#approveAll"); if (all) all.onclick = () => { const k = pendingOf(f); if (!confirm(`Approve all ${k.length} suggestions in ${f.title}?`)) return; k.forEach((sg) => decide(sg.id, "approved")); };
+    el.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { stop(); pstep = -1; sel = +b.dataset.pick; renderBoard(); renderPanel(); }));
+    return;
+  }
+  const seg = LANES.map((o) => `<button type="button" role="radio" aria-checked="${s.o === o}" data-o="${o}">${dot(OWNERS[o].dot)}${OWNERS[o].label}</button>`).join("");
+  el.innerHTML = sugBox(f, s) + `<h2>Step ${sel + 1} of ${f.steps.length}${s.proposed ? ' <span class="proposed">(proposed)</span>' : ""}</h2>
+    <div class="field"><label class="l" for="f-t">Step</label><input type="text" id="f-t" value="${esc(s.t)}"><span class="was" data-k="t"></span></div>
+    <fieldset><legend>Handled by</legend><div class="seg" role="radiogroup" aria-label="Handled by">${seg}</div><span class="was" data-k="o"></span><span class="was" data-k="prep"></span></fieldset>
+    ${s.o === "human" ? `<label class="check" style="margin-bottom:12px"><input type="checkbox" id="f-prep" ${s.prep ? "checked" : ""}> An agent prepares it first, and a person decides</label>` : ""}
+    <div class="field"><label class="l" for="f-w">Who exactly</label><input type="text" id="f-w" value="${esc(s.who)}"><span class="was" data-k="who"></span></div>
+    <div class="field"><label class="l" for="f-d">What happens</label><textarea id="f-d">${esc(s.d)}</textarea><span class="was" data-k="d"></span></div>
+    <div class="field"><label class="l" for="f-a">What the person does next</label><textarea id="f-a">${esc(s.a)}</textarea><span class="was" data-k="a"></span></div>
+    <div class="field"><label class="l" for="f-p">In the product</label><select id="f-p">${Object.entries(PRODUCT).map(([k, v]) => `<option value="${k}" ${s.p === k ? "selected" : ""}>${v.label}</option>`).join("")}</select><span class="was" data-k="p"></span></div>
+    <div class="field risk"><label class="l" for="f-g">Where an insurer could fall off</label><textarea id="f-g" placeholder="Leave empty if you see no risk here.">${esc(s.g)}</textarea><span class="was" data-k="g"></span></div>
+    <label class="check"><input type="checkbox" id="f-big" ${s.big ? "checked" : ""}> One of the biggest drop-offs in this workflow</label>
+    <label class="check" style="margin-bottom:12px"><input type="checkbox" id="f-x" ${s.proposed ? "checked" : ""}> Proposed: not built or agreed yet</label>
+    <div class="row">
+      <button class="btn primary" type="button" id="addAfter">Add a step after</button>
+      <button class="btn" type="button" id="earlier" ${sel === 0 ? "disabled" : ""}>Move earlier</button>
+      <button class="btn" type="button" id="later" ${sel === f.steps.length - 1 ? "disabled" : ""}>Move later</button>
+      <button class="btn danger" type="button" id="del">Delete step</button>
+    </div>`;
+  refreshWas();
+  bindSug(el);
+  const bind = (id, key, redraw) => { const i = $(id); i.oninput = () => { s[key] = i.value; save(); redraw(); }; };
+  bind("#f-t", "t", () => { renderBoard(); }); bind("#f-w", "who", renderBoard); bind("#f-d", "d", renderBoard); bind("#f-a", "a", renderBoard);
+  bind("#f-g", "g", () => { renderBoard(); renderList(); renderHead(); });
+  $("#f-p").onchange = (e) => { s.p = e.target.value; save(); renderBoard(); renderHead(); };
+  $("#f-x").onchange = (e) => { s.proposed = e.target.checked; save(); renderBoard(); renderPanel(); };
+  $("#f-big").onchange = (e) => { s.big = e.target.checked; save(); renderBoard(); renderHead(); };
+  const prep = $("#f-prep"); if (prep) prep.onchange = (e) => { s.prep = e.target.checked; save(); renderBoard(); };
+  el.querySelectorAll(".seg button").forEach((b) => (b.onclick = () => { s.o = b.dataset.o; if (s.o !== "human") s.prep = false; save(); renderBoard(); renderHead(); renderPanel(); }));
+  $("#addAfter").onclick = () => { f.steps.splice(sel + 1, 0, { id: newId(), t: "New step", o: "human", who: "", d: "", a: "", p: "no", proposed: true, g: "" }); sel++; save(); renderAll(); $("#f-t").select(); };
+  $("#earlier").onclick = () => { [f.steps[sel - 1], f.steps[sel]] = [f.steps[sel], f.steps[sel - 1]]; sel--; save(); renderAll(); };
+  $("#later").onclick = () => { [f.steps[sel + 1], f.steps[sel]] = [f.steps[sel], f.steps[sel + 1]]; sel++; save(); renderAll(); };
+  $("#del").onclick = () => { if (!confirm(`Delete "${s.t}"?`)) return; f.steps.splice(sel, 1); sel = Math.min(sel, f.steps.length - 1); save(); renderAll(); };
+}
+
+// What has changed since the original, step by step.
+const FIELDS = { t: "Step name", o: "Handled by", prep: "Agent prepares first", who: "Who exactly", d: "What happens", a: "What the person does next", p: "In the product", g: "Where an insurer could fall off", big: "Biggest drop-off", proposed: "Proposed" };
+const FLAGS = ["prep", "big", "proposed"];
+const norm = (k, v) => (FLAGS.includes(k) ? !!v : v || "");
+const shown = (k, v) => (k === "o" ? (OWNERS[v] || {}).label : k === "p" ? (PRODUCT[v] || {}).label : FLAGS.includes(k) ? (v ? "yes" : "no") : v || "(empty)");
+function diff() {
+  const out = [], cf = new Map(flows.map((f) => [f.id, f])), bf = new Map(BASE.map((f) => [f.id, f]));
+  for (const b of BASE) {
+    const c0 = cf.get(b.id), c = c0 && Object.assign({}, c0, { steps: c0.steps.filter((x) => !x.suggested) });
+    if (!c) { out.push({ kind: "workflow removed", flow: b.title }); continue; }
+    for (const k of ["title", "starts", "ends"]) if ((b[k] || "") !== (c[k] || "")) out.push({ kind: "workflow edited", flow: b.title, field: { title: "Name", starts: "Starts", ends: "Ends" }[k], from: b[k] || "(empty)", to: c[k] || "(empty)" });
+    const bs = new Map(b.steps.map((x) => [x.id, x])), cs = new Map(c.steps.map((x) => [x.id, x]));
+    for (const x of b.steps) {
+      const y = cs.get(x.id);
+      if (!y) { out.push({ kind: "step removed", flow: c.title, step: x.t, sid: x.id }); continue; }
+      for (const k in FIELDS) if (norm(k, x[k]) !== norm(k, y[k]) && !SUG.some((sg) => stat(sg.id) === "approved" && sg.patch && (anchorOf(sg) || {}).id === x.id && k in sg.patch && norm(k, sg.patch[k]) === norm(k, y[k]))) out.push({ kind: "step edited", flow: c.title, step: y.t, sid: x.id, field: FIELDS[k], from: shown(k, x[k]), to: shown(k, y[k]) });
+    }
+    c.steps.forEach((y, i) => { if (!bs.has(y.id) && !y.sug) out.push({ kind: "step added", flow: c.title, step: y.t, sid: y.id, after: i ? c.steps[i - 1].t : "(first)", owner: OWNERS[y.o].label, what_happens: y.d, person_does: y.a, in_product: PRODUCT[y.p].label, could_fall_off: y.g }); });
+    const bo = b.steps.filter((x) => cs.has(x.id)).map((x) => x.id).join(), co = c.steps.filter((x) => bs.has(x.id)).map((x) => x.id).join();
+    if (bo !== co) out.push({ kind: "steps reordered", flow: c.title, now: c.steps.map((x) => x.t) });
+  }
+  for (const c of flows) if (!bf.has(c.id)) out.push({ kind: "workflow added", flow: c.title, steps: c.steps.map((x) => x.t) });
+  return out;
+}
+const editedIds = () => new Set(diff().filter((d) => d.sid).map((d) => d.sid));
+function updateEdits() {
+  const n = diff().length, el = $("#edits");
+  const k = SUG.filter((x) => stat(x.id) === "pending").length;
+  if (el) el.textContent = (n ? `${n} ${n === 1 ? "change" : "changes"} since the original` : "No changes yet") + `. ${k} ${k === 1 ? "suggestion" : "suggestions"} waiting.`;
+  refreshWas();
+}
+function refreshWas() {
+  const f = flows[cur], st = f && f.steps[sel]; if (!st) return;
+  const b = (BASE.find((x) => x.id === f.id) || { steps: [] }).steps.find((x) => x.id === st.id);
+  document.querySelectorAll("#panel .was").forEach((el) => {
+    const k = el.dataset.k;
+    if (!b) { el.textContent = k === "t" ? "New step" : ""; return; }
+    el.textContent = norm(k, b[k]) !== norm(k, st[k]) ? `Edited. Was: ${shown(k, b[k])}` : "";
+  });
+}
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const speed = () => +$("#speed").value;
+const idle = () => { $("#caption").innerHTML = `<b>${esc(flow().title)}${mode === "today" ? ", as it is today" : pendingOf(flow()).length ? ", with the fixes" : ""}.</b> Press Play to watch it run, one step at a time. Each step lights up as it happens and says who does it.${mode === "fixed" && pendingOf(flow()).length ? " Dashed steps are my suggestions, not yet approved." : ""}`; };
+function setPlayLabel() { $("#play").textContent = playing ? "Pause" : pstep >= vis(flow()).length - 1 && pstep >= 0 ? "Play again" : pstep >= 0 ? "Resume" : "Play"; }
+function stop() { playing = false; clearTimeout(timer); setPlayLabel(); }
+function caption(i) {
+  const V = vis(flow()), s = V[i].s, n = V.length;
+  $("#caption").innerHTML = `<b>Step ${i + 1} of ${n}: ${esc(s.t)}.</b> ${OWNERS[s.o].label}${s.who ? ", " + esc(s.who) : ""}${s.prep ? " (the agent prepares, a person decides)" : ""}. ${esc(s.d)}${s.a && s.a !== "Nothing." ? " Then: " + esc(s.a) : ""}${s.g ? `<br><span class="proposed">Could fall off here: ${esc(s.g)}</span>` : ""}`;
+}
+function moveToken(i, done) {
+  const path = document.getElementById("ar" + (i - 1)), tok = document.getElementById("token");
+  if (!path || !tok || reduced) return done();
+  const len = path.getTotalLength(), dur = 700 / speed(), t0 = performance.now();
+  const tick = (now) => {
+    const k = Math.min(1, (now - t0) / dur), pt = path.getPointAtLength(len * k);
+    tok.setAttribute("cx", pt.x); tok.setAttribute("cy", pt.y);
+    if (k < 1 && playing) requestAnimationFrame(tick); else { tok.setAttribute("cx", -30); if (playing) done(); }
+  };
+  requestAnimationFrame(tick);
+}
+function show(i) {
+  pstep = i; sel = vis(flow())[i].i; renderBoard(); renderPanel(); caption(i);
+  const card = document.querySelector(`.card[data-k="${i}"]`), box = $("#scroll");
+  if (card) box.scrollTo({ left: Math.max(0, card.offsetLeft - box.clientWidth / 2 + 84), behavior: reduced ? "auto" : "smooth" });
+}
+function next() {
+  if (!playing) return;
+  const n = vis(flow()).length, i = pstep + 1;
+  if (i >= n) { stop(); $("#caption").innerHTML += "<br><b>End of the workflow.</b> " + esc(flow().ends); return; }
+  const go = () => { if (!playing) return; show(i); timer = setTimeout(next, 3200 / speed()); };
+  if (i > 0) { moveToken(i, go); } else go();
+}
+$("#play").onclick = () => {
+  if (playing) { stop(); return; }
+  if (pstep < 0 || pstep >= vis(flow()).length - 1) pstep = -1;
+  playing = true; setPlayLabel(); next();
+};
+function setMode(m) { mode = m; stop(); pstep = -1; $("#mToday").setAttribute("aria-pressed", m === "today"); $("#mFixed").setAttribute("aria-pressed", m === "fixed"); renderBoard(); idle(); setPlayLabel(); }
+$("#mToday").onclick = () => setMode("today");
+$("#mFixed").onclick = () => setMode("fixed");
+$("#restart").onclick = () => { stop(); pstep = -1; sel = -1; renderBoard(); renderPanel(); idle(); setPlayLabel(); };
+function renderAll() { renderSdlc(); renderList(); renderHead(); renderBoard(); renderPanel(); setPlayLabel(); if (pstep < 0) idle(); }
+
+$("#flowTitle").oninput = (e) => { flow().title = e.target.value; save(); renderList(); };
+$("#flowStarts").oninput = (e) => { flow().starts = e.target.value; save(); };
+$("#flowEnds").oninput = (e) => { flow().ends = e.target.value; save(); };
+$("#lawsBtn").onclick = () => { renderLaws(); if (innerWidth < 1100) $("#panel").scrollIntoView({ behavior: "smooth", block: "start" }); };
+$("#newFlow").onclick = () => { flows.push({ id: newId(), title: "New workflow", starts: "", ends: "", steps: [{ id: newId(), t: "First step", o: "human", who: "", d: "", a: "", p: "no", proposed: true, g: "" }] }); cur = flows.length - 1; sel = 0; save(); renderAll(); $("#flowTitle").select(); };
+function changesText() {
+  const d = diff();
+  if (!d.length) return "No changes since the original workflows.";
+  const line = (x) => {
+    if (x.kind === "step edited") return `- ${x.flow} / ${x.step}: ${x.field} was "${x.from}", now "${x.to}".`;
+    if (x.kind === "step added") return `- ${x.flow}: new step "${x.step}" after "${x.after}". ${x.owner}. In the product: ${x.in_product}. What happens: ${x.what_happens || "(empty)"} Person does: ${x.person_does || "(empty)"}${x.could_fall_off ? ` Could fall off: ${x.could_fall_off}` : ""}`;
+    if (x.kind === "step removed") return `- ${x.flow}: step "${x.step}" removed.`;
+    if (x.kind === "steps reordered") return `- ${x.flow}: steps reordered. Now: ${x.now.join(" > ")}.`;
+    if (x.kind === "workflow edited") return `- ${x.flow}: ${x.field} was "${x.from}", now "${x.to}".`;
+    if (x.kind === "workflow added") return `- New workflow "${x.flow}" with steps: ${x.steps.join(", ")}.`;
+    return `- Workflow "${x.flow}" removed.`;
+  };
+  return d.map(line).join("\n");
+}
+function sugText() {
+  return SUG.map((sg) => { const rec = sugs[sg.id] || {}, st = stat(sg.id); return `- [${st === "pending" ? "no answer yet" : st}] ${sg.flow} / ${sg.step}: ${sg.summary} (laws: ${sg.laws.map((l) => LAWS[l][0]).join(", ") || "none"})${rec.comment ? ` MY COMMENT: ${rec.comment}` : ""}`; }).join("\n");
+}
+function fullText() {
+  return "# IIP workflow map\n\n## What I changed since the original\n" + changesText() + "\n\n## My answers to Claude's suggestions\n" + sugText() + "\n\n## The workflows as they are now\n\n" + flows.map((f) => `### ${f.title}\nStarts: ${f.starts}\nEnds: ${f.ends}\n\n` + f.steps.map((x, i) =>
+    `${i + 1}. ${x.t} (${OWNERS[x.o].label}${x.prep ? ", agent prepares" : ""}; ${PRODUCT[x.p].label}${x.proposed ? "; proposed" : ""}${x.big ? "; biggest drop-off" : ""})\n   Who: ${x.who}\n   What happens: ${x.d}\n   Person does: ${x.a}${x.g ? `\n   Could fall off: ${x.g}` : ""}`).join("\n")).join("\n\n");
+}
+$("#exportJson").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ savedAt: new Date().toISOString(), summary: changesText(), changes: diff(), suggestions: SUG.map((sg) => ({ id: sg.id, flow: sg.flow, step: sg.step, summary: sg.summary, why: sg.why, laws: sg.laws.map((l) => LAWS[l][0]), practice: sg.practice, status: stat(sg.id), comment: (sugs[sg.id] || {}).comment || "" })), flows }, null, 2)], { type: "application/json" }));
+  a.download = "iip-workflows.json"; a.click(); toast("Saved as iip-workflows.json, with a list of what you changed");
+};
+$("#copyText").onclick = async () => {
+  const text = fullText();
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
+    else { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); const ok = document.execCommand("copy"); t.remove(); if (!ok) throw new Error("copy"); }
+    toast("Copied, with a list of what you changed. Paste it into the chat.");
+  } catch (e) { toast("Your browser blocked copying. Use Save as file instead."); }
+};
+$("#reset").onclick = () => { if (!confirm("Go back to the original workflows? Your changes will be lost.")) return; flows = JSON.parse(JSON.stringify(DEFAULT)); sugs = {}; inject(); cur = 0; sel = -1; save(); renderAll(); };
+updateEdits();
+renderAll();
+</script>
+</body>
+</html>
