@@ -151,6 +151,9 @@ export const fieldLabel = (name: string) => LABELS[name] ?? name.replace(/([a-z]
 
 /** The recorded documents have no file behind them: give each a specimen page and mark where its values are. */
 export function prepare() {
+  // The recorded workspace is named only by its id. Show the insurer's own name, as a person would expect.
+  const company = extra.setup?.live ? extra.setup.name : db["/api/v1/workspace/brand"]?.b?.organisation;
+  for (const w of db["/api/v1/me"]?.b?.availableWorkspaces ?? []) w.name = company ?? "Your workspace";
   // Recorded policies often ended before the loss on their claim. Show them as renewed, except two open claims that
   // are left alone so the cover check has something real to find.
   let left = 2;

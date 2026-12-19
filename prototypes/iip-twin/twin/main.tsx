@@ -16,9 +16,10 @@ import PricingPage from "./flow/PricingPage";
 import QuotesPage from "./flow/QuotesPage";
 import SetupPage from "./flow/SetupPage";
 import TodayPage from "./flow/TodayPage";
+import WorkflowMapPage from "./flow/WorkflowMapPage";
 
 // The screens the twin adds, and the claim page it replaces.
-const NEW: Record<string, ComponentType> = { "/app/today": TodayPage, "/app/quotes": QuotesPage, "/app/pricing": PricingPage, "/app/how": HowPage };
+const NEW: Record<string, ComponentType> = { "/app/today": TodayPage, "/app/quotes": QuotesPage, "/app/pricing": PricingPage, "/app/how": HowPage, "/app/workflow-map": WorkflowMapPage };
 
 function match(segments: string[], parts: string[]) {
   const params: Record<string, string | string[]> = {};

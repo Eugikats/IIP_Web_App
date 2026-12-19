@@ -38,16 +38,27 @@ function Prepared({ item, lead }: { item: assistant.Item; lead: boolean }) {
   );
 }
 
+// The four piles a working day falls into, so the page opens like a dashboard: counts first, then the work.
+const PILES = [
+  { key: "claims", label: "Claims to move on", kinds: ["Claim payment", "Offer", "Claim approval", "Assessor", "Ready for review", "Late claims", "Missing documents"] },
+  { key: "sales", label: "Sales and pricing", kinds: ["Quote", "Underwriting", "Policy issue", "Pricing"] },
+  { key: "customers", label: "Customers to contact", kinds: ["Renewals", "Outside event"] },
+] as const;
+
 export default function TodayPage() {
   useActivity();
   const [all, setAll] = useState(false);
+  const [pile, setPile] = useState<string | null>(null);
   const items = assistant.items();
   const order = ["Claim payment", "Offer", "Claim approval", "Assessor", "Ready for review", "Underwriting", "Policy issue", "Late claims", "Missing documents", "Renewals", "Quote", "Pricing", "Outside event"];
   const approve = items.filter((i) => i.group === "approve").sort((a, b) => Number(!a.primary) - Number(!b.primary) || order.indexOf(a.kind) - order.indexOf(b.kind));
   // One card of each kind first, so a long run of one kind does not bury the rest.
   const firsts = approve.filter((item, i) => approve.findIndex((x) => x.kind === item.kind) === i);
-  const shown = all ? approve : firsts.slice(0, 6);
+  const inPile = (key: string) => approve.filter((i) => (PILES.find((p) => p.key === key)?.kinds as readonly string[] | undefined)?.includes(i.kind));
+  const chosen = pile ? PILES.find((p) => p.key === pile)! : null;
+  const shown = chosen ? inPile(chosen.key) : all ? approve : firsts.slice(0, 6);
   const checks = items.filter((i) => i.group === "check");
+  const judge = () => { setPile(null); document.getElementById("tw-judgement")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const done = assistant.done();
   return (
     <div className="mx-auto max-w-4xl">
@@ -60,12 +71,26 @@ export default function TodayPage() {
           </div>
         </GlassCard>
       )}
+      <div className="tw-glance" role="group" aria-label="What is waiting">
+        {PILES.map((p) => {
+          const list = inPile(p.key);
+          return (
+            <button key={p.key} type="button" aria-pressed={pile === p.key} onClick={() => setPile(pile === p.key ? null : p.key)}>
+              <b>{list.length}</b><span>{p.label}</span><small>{list[0]?.title ?? "Nothing waiting"}</small>
+            </button>
+          );
+        })}
+        <button type="button" aria-pressed="false" onClick={judge}>
+          <b>{checks.length}</b><span>Needs your judgement</span><small>{checks[0]?.title ?? "Nothing to decide"}</small>
+        </button>
+      </div>
+      {chosen && <p className="tw-filtered">Showing {chosen.label.toLowerCase()}. <Button variant="ghost" onClick={() => setPile(null)}>Show everything</Button></p>}
       <div className="space-y-3">
         {shown.map((item, i) => <Prepared key={item.id} item={item} lead={i === 0} />)}
       </div>
-      {approve.length > shown.length && <Button variant="ghost" className="mt-2" onClick={() => setAll(true)}>Show all {approve.length}</Button>}
+      {!chosen && approve.length > shown.length && <Button variant="ghost" className="mt-2" onClick={() => setAll(true)}>Show all {approve.length}</Button>}
       {checks.length > 0 && (
-        <section className="mt-6">
+        <section className="mt-6" id="tw-judgement">
           <h2 className="m-0 mb-2 text-[15px] font-bold text-dls-text-primary">Needs your judgement</h2>
           <div className="space-y-3">{checks.map((item) => <Prepared key={item.id} item={item} lead={false} />)}</div>
         </section>

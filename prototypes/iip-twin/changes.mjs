@@ -76,19 +76,38 @@ fixes.push(
 
 // 3. The new screens in the menu, and open to every role in the twin.
 const menu = [
-  ["lib/roles.ts", "const rule = ROUTE_ACCESS.find(", "if (/^\\/app\\/(today|quotes|pricing|how|setup)\\b/.test(path)) return true;\n  const rule = ROUTE_ACCESS.find("],
+  ["lib/roles.ts", "const rule = ROUTE_ACCESS.find(", "if (/^\\/app\\/(today|quotes|pricing|how|setup|workflow-map)\\b/.test(path)) return true;\n  const rule = ROUTE_ACCESS.find("],
   ["components/iip/Sidebar.tsx", /(export const RAIL_GROUPS[\s\S]*?items: \[)[\s\S]*?(\n    \],\n  \},\n\];)/, `$1
       { to: "/app/today", label: "Today", icon: TwToday },
       { to: "/app/claims", label: "Claims", icon: FileSearch },
-      { to: "/app/quotes", label: "Quotes and policies", icon: TwQuotes },
       { to: "/app/work-items", label: "Approvals", icon: ListChecks },
+      { to: "/app/quotes", label: "Quotes and policies", icon: TwQuotes },
+      { to: "/app/workspace", label: "Ask", icon: Home },
+    ],
+  },
+  {
+    label: "Grow",
+    items: [
+      { to: "/app/acquisition", label: "Customers", icon: Building2 },
       { to: "/app/pricing", label: "Pricing", icon: TwPricing },
-      { to: "/app/acquisition", label: "Acquisition", icon: Building2 },
+    ],
+  },
+  {
+    label: "Set up and learn",
+    items: [
       { to: "/app/setup", label: "Set up", icon: TwSetup },
       { to: "/app/how", label: "How it works", icon: TwHow },
-      { to: "/app/workspace", label: "Ask", icon: Home },$2`],
+      { to: "/app/workflow-map", label: "Workflow map", icon: TwMap },$2`],
+  // A familiar dashboard: the sidebar starts open, with labels, on a wide screen. A saved choice still wins.
+  ["components/iip/Sidebar.tsx", 'else if (window.matchMedia("(max-width: 1023px)").matches) setExpanded(false);', 'else setExpanded(window.matchMedia("(min-width: 1200px)").matches);'],
+  // "More tools" once, at the end of the destinations, not under every group.
+  ["components/iip/Sidebar.tsx", "{moreSections.length > 0 && (", "{moreSections.length > 0 && group === groups[groups.length - 1] && ("],
+  // The role switcher only fits the open sidebar; on the narrow rail it hung over the page.
+  ["components/iip/Sidebar.tsx", "{canUseLocalTestDoubles && (", "{canUseLocalTestDoubles && expanded && ("],
+  // Wide pages: the workflow map needs the whole width.
+  ["components/iip/AppShell.tsx", 'loc.pathname.startsWith("/app/channels") || loc.pathname.startsWith("/app/acquisition")', 'loc.pathname.startsWith("/app/channels") || loc.pathname.startsWith("/app/acquisition") || loc.pathname.startsWith("/app/workflow-map")'],
   ["components/iip/Sidebar.tsx", '{ to: "/app/work-items", label: "Approvals", icon: ListChecks },\n      { to: "/app/channels"', '{ to: "/app/platform/automations", label: "Automations", icon: Bot },\n      { to: "/app/platform/workspaces", label: "Workspaces", icon: LayoutGrid },\n      { to: "/app/channels"'],
-  ["components/iip/Sidebar.tsx", /^/, 'import { Sparkles as TwToday, ReceiptText as TwQuotes, Calculator as TwPricing, Route as TwHow, Wand2 as TwSetup } from "lucide-react";\n'],
+  ["components/iip/Sidebar.tsx", /^/, 'import { Sparkles as TwToday, ReceiptText as TwQuotes, Calculator as TwPricing, Route as TwHow, Wand2 as TwSetup, Workflow as TwMap } from "lucide-react";\n'],
 ];
 
 // 4. Every drafted message can be edited and saved before it goes.
@@ -102,4 +121,16 @@ const editable = [
   ["lovable-pages/Retention.tsx", `<span className="text-[12.5px] text-dls-text-muted">Not drafted</span>\n                      )}`, `<span className="text-[12.5px] text-dls-text-muted">Not drafted</span>\n                      )}\n                      <ReminderMessage policyId={item.policyId} />`],
 ];
 
-export const changes = [...noReasons, ...fixes, ...menu, ...editable];
+// 5. Plain words. Status pills said "SLA · OnTrack" and "Risk · Low"; the approvals screen described itself in
+// system terms. The law of Pragnanz: give people the simplest form.
+const plain = [
+  ["components/iip/Primitives.tsx", "label={`SLA · ${sla}`}", 'label={({ Normal: "On time", OnTrack: "On time", "At Risk": "At risk", AtRisk: "At risk", Breached: "Overdue" } as Record<string, string>)[sla] ?? sla}'],
+  ["components/iip/Primitives.tsx", "label={`Risk · ${risk}`}", 'label={risk === "Advisory Signal" ? "Worth a look" : `${risk} risk`}'],
+  ["lovable-pages/UniversalMyWork.tsx", "Current projection · {items.length}", "Your list · {items.length}"],
+  ["lovable-pages/ReviewWorkspace.tsx", 'eyebrow="Operations · Review & Approvals"', 'eyebrow="Approvals"'],
+  ["lovable-pages/ReviewWorkspace.tsx", 'title="Human review workspace"', 'title="Waiting for a person"'],
+  ["lovable-pages/ReviewWorkspace.tsx", 'sub="One permission-filtered view of owned operational outcomes, while every source keeps its own lifecycle and authority."', 'sub="Everything from every part of the system that needs a person to look or decide, in one list."'],
+  ["lovable-pages/ReviewWorkspace.tsx", '"My Work is a current projection, not a new source of truth. Open the source workspace before acting; permissions and state are checked again there."', '"Open an item to act on it. The decision is made on its own screen, where your permissions are checked again."'],
+];
+
+export const changes = [...noReasons, ...fixes, ...menu, ...editable, ...plain];

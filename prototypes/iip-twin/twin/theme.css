@@ -1,0 +1,74 @@
+/* A calmer, rounder dashboard, tried in the twin first. Border-led as DESIGN.md asks: no shadows on cards, no
+   gradients, no hover lift. Port the token changes to web/portal/app/globals.css only once they are approved. */
+:root {
+  /* Softer corners: cards 16px, controls 10px, overlays 20px. */
+  --radius-control: 10px;
+  --radius-chip: 10px;
+  --radius-card: 16px;
+  --radius-overlay: 20px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  /* A slightly cooler page, so white cards stand apart from it (law of common region). */
+  --color-bg-page: 244 246 250;
+  --color-bg: 244 246 250;
+  --color-shell: 244 246 250;
+  --color-line-soft: 244 246 250;
+}
+
+/* Cards: one clear boundary each, a touch more air inside. */
+#portal .rounded-dls-card { border-color: rgb(229 232 239); }
+#portal main h1 { letter-spacing: -0.01em; }
+
+/* The navigation: a familiar labelled sidebar, the current screen marked with the accent. */
+#portal aside[aria-label="Primary navigation"] a[aria-current="page"] { box-shadow: inset 3px 0 0 rgb(23 105 255); }
+
+/* Tables read as one card with rounded ends. */
+#portal table { border-collapse: separate; border-spacing: 0; }
+#portal thead th { letter-spacing: 0.02em; }
+
+/* Focus is always visible, and the same everywhere (law of similarity). */
+#portal :is(button, a, input, select, textarea):focus-visible { outline: 2px solid rgb(23 105 255); outline-offset: 2px; }
+
+/* The twin's own controls match the rounder shell. */
+.tw-dock { border-radius: 14px; border-color: #e5e8ef; padding: 6px 6px 6px 14px; }
+.tw-dock button, .tw-over button, .tw-phone button { border-radius: 10px; }
+.tw-pop { border-radius: 18px; border-color: #e5e8ef; }
+.tw-panel, .tw-viewer > div { border-radius: 18px; }
+.tw-message, .tw-ok { border-radius: 12px; }
+.tw-line, .tw-thumb { border-radius: 14px; }
+
+/* Today: four summary cards above the list (Jakob's law: a dashboard opens with what is waiting). */
+.tw-glance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; }
+.tw-glance button { display: grid; gap: 2px; align-content: start; min-height: 104px; padding: 14px 16px; text-align: left; border: 1px solid rgb(229 232 239); border-radius: 16px; background: #fff; cursor: pointer; color: rgb(16 24 40); font: inherit; }
+.tw-glance button:hover { border-color: rgb(191 214 255); }
+.tw-glance button[aria-pressed="true"] { border-color: rgb(23 105 255); background: rgb(238 244 255); }
+.tw-glance b { font-size: 28px; line-height: 1.1; font-weight: 700; }
+.tw-glance span { font-size: 13px; font-weight: 600; }
+.tw-glance small { font-size: 12px; color: rgb(82 92 110); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tw-filtered { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; font-size: 13px; color: rgb(82 92 110); }
+
+/* The compact "Prepared for you" card: one line until opened, so it never covers the page. */
+.tw-pop[data-open="false"] { padding: 12px 14px; }
+.tw-pop[data-open="false"] .tw-pop-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* The workflow map fills the working area. */
+.tw-map-page { height: calc(100dvh - 164px); min-height: 520px; margin-top: 32px; }
+.tw-map-frame { display: block; width: 100%; height: 100%; border: 1px solid rgb(229 232 239); border-radius: 16px; background: #fff; }
+.tw-map-link { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+
+@media (max-width: 899px) {
+  .tw-glance { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tw-glance button { min-height: 92px; padding: 12px; }
+  .tw-glance b { font-size: 24px; }
+  .tw-map-page { height: calc(100dvh - 150px); margin-top: 8px; }
+}
+
+/* Closed, "Prepared for you" is a slim bar in the empty strip at the top right of the page, beside the bell, so it
+   never covers a table or a button (Fitts and Von Restorff: noticed, never in the way). Open, it is the full card. */
+@media (min-width: 900px) {
+  .tw-pop[data-open="false"] { top: 8px; bottom: auto; right: 112px; width: min(520px, calc(100vw - 760px)); min-width: 320px; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 14px; }
+  .tw-pop[data-open="false"] .tw-pop-label { display: none; }
+  .tw-pop[data-open="false"] .tw-pop-title { flex: 1; min-width: 0; margin: 0; font-size: 13px; -webkit-line-clamp: 1; }
+  .tw-pop[data-open="false"] .tw-pop-title::before { content: "Prepared for you: "; font-weight: 400; color: rgb(82 92 110); }
+  .tw-pop[data-open="false"] .tw-pop-actions { flex: none; flex-wrap: nowrap; margin: 0; }
+}

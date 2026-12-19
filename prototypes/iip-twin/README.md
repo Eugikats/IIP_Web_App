@@ -129,6 +129,23 @@ node prototypes/iip-twin/tools/assistant.mjs <screenshot folder>  # assistant ca
 - **Due dates** for offer and payment from the regulator's guideline, or the insurer's own times.
 - **Underwriting checks are real**: documents in, authority limit, earlier declined cover, earlier claims.
 
+2026-12-19, a calmer and more familiar dashboard, measured against the 19 laws of UX (`twin/theme.css`, `changes.mjs`
+section 3 and 5):
+
+- **A labelled sidebar in three groups** (Work, Grow, Set up and learn), open by default from 1200 pixels wide, with
+  "More tools" once at the end. DESIGN.md asks for a 64px icon rail; this is a deliberate departure to try first
+  (Jakob's and Hick's laws: people navigate by words, not unlabelled icons). The role switcher shows only when the
+  sidebar is open, and the workspace chip shows the insurer's name instead of its id.
+- **Softer corners and a cooler page**: cards 16px, controls 10px, overlays 20px, page background #F4F6FA so white
+  cards stand apart. Still border-led, no shadows or gradients. Port by changing the tokens in `globals.css`.
+- **Today opens with four summary cards** (claims to move on, sales and pricing, customers to contact, needs your
+  judgement). Each filters the list beneath it. Counts come from the prepared items, nothing is invented.
+- **Plain words**: status pills say On time, At risk, Overdue and Low risk instead of `SLA · OnTrack` and
+  `Risk · Low`; the approvals screen is "Waiting for a person".
+- **"Prepared for you" is a slim bar** at the top right until opened, so it no longer covers tables or buttons.
+- **The workflow map at `/app/workflow-map`** (also linked from How it works). It is `workflow-map.html` bundled
+  as text into a frame, so the twin and the standalone page are the same file.
+
 What the product would need behind these, none of which exists today: stored settlement and application records
 with their own states, a scheduled job that prepares work, a payment provider or finance connection, premium data
 for pricing, a data feed for outside events, and a web push service for notifications when the portal is closed.

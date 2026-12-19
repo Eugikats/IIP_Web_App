@@ -11,6 +11,12 @@ export default function HowPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <SectionHeader eyebrow="Guide" title="How it works" sub="How an insurer is set up, then the workflows that feed each other: pricing, sale, renewal, claim, and back to pricing." />
+      <GlassCard className="mb-4 !p-4">
+        <div className="tw-map-link">
+          <div><div className="text-[15px] font-bold text-dls-text-primary">See every workflow drawn</div><p className="m-0 text-[13px] text-dls-text-secondary">Who does each step, where people could fall off, and the suggested fixes to approve or reject.</p></div>
+          <Button variant="secondary" onClick={() => navigate("/app/workflow-map")}>Open the workflow map</Button>
+        </div>
+      </GlassCard>
       <div className="mb-4 flex flex-wrap gap-1 border-b border-dls-border-subtle" role="tablist">
         {journeys.map((j) => <button key={j.key} type="button" role="tab" aria-selected={j.key === key} className="tw-tab" onClick={() => setKey(j.key)}>{j.title}</button>)}
       </div>

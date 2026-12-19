@@ -63,6 +63,8 @@ const plugin = {
   setup(build) {
     // The changes to the portal's screens use the twin's message box.
     build.onResolve({ filter: /^@twin\/messages$/ }, () => ({ path: path.join(here, "twin/flow/PortalMessages.tsx") }));
+    // The workflow map is bundled as text and shown in a frame, so the twin and the standalone page are one file.
+    build.onResolve({ filter: /^@twin\/workflow-map$/ }, () => ({ path: path.join(here, "workflow-map.html") }));
     build.onResolve({ filter: /^virtual:routes$/ }, () => ({ path: "routes", namespace: "virtual" }));
     build.onLoad({ filter: /.*/, namespace: "virtual" }, () => ({ contents: generated, loader: "tsx", resolveDir: portal }));
     build.onResolve({ filter: /^next\/(link|navigation|image|dynamic|headers)$/ }, (a) => ({ path: shim(`next-${a.path.slice(5)}.tsx`) }));
@@ -111,6 +113,7 @@ await esbuild.build({
   tsconfig: path.join(portal, "tsconfig.json"),
   nodePaths: [path.join(portal, "node_modules")],
   plugins: [plugin],
+  loader: { ".html": "text" },
   banner: { js: `var process={env:${JSON.stringify(env)}};` },
   define: { "process.env.NODE_ENV": '"production"', "import.meta.url": "location.href" },
   logLevel: "warning",
@@ -129,7 +132,7 @@ for (const file of [path.join(portal, "app/globals.css"), path.join(portal, "app
   css += `\n/* ${posix(path.relative(portal, file))} */\n${out.css}`;
 }
 for (const file of publicFiles) css = css.split(`url(/${file}`).join(`url(assets/${file}`).split(`url("/${file}`).join(`url("assets/${file}`);
-fs.writeFileSync(path.join(dist, "app.css"), css + "\n" + fs.readFileSync(path.join(here, "twin/twin.css"), "utf8") + fs.readFileSync(path.join(here, "twin/setup.css"), "utf8") + fs.readFileSync(path.join(here, "twin/mobile.css"), "utf8"));
+fs.writeFileSync(path.join(dist, "app.css"), css + "\n" + fs.readFileSync(path.join(here, "twin/twin.css"), "utf8") + fs.readFileSync(path.join(here, "twin/setup.css"), "utf8") + fs.readFileSync(path.join(here, "twin/mobile.css"), "utf8") + fs.readFileSync(path.join(here, "twin/theme.css"), "utf8"));
 
 for (const file of publicFiles) {
   fs.mkdirSync(path.dirname(path.join(dist, "assets", file)), { recursive: true });
